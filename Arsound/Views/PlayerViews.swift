@@ -72,6 +72,7 @@ struct NowPlayingView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var openSheet: PlayerSheet?
+    @State private var showSleepTimer = false
 
     var body: some View {
         NavigationStack {
@@ -107,6 +108,15 @@ struct NowPlayingView: View {
             }
         }
         .presentationDragIndicator(.visible)
+        .confirmationDialog("Sleep timer", isPresented: $showSleepTimer, titleVisibility: .visible) {
+            ForEach([15, 30, 45, 60], id: \.self) { minutes in
+                Button("\(minutes) minutes") { player.setSleepTimer(minutes: minutes) }
+            }
+            if player.sleepRemaining != nil {
+                Button("Turn off timer", role: .destructive) { player.setSleepTimer(minutes: nil) }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
         .sheet(item: $openSheet) { sheet in
             switch sheet {
             case .queue:
@@ -294,18 +304,14 @@ struct NowPlayingView: View {
                 utilityLabel("Lyrics", symbol: "text.quote")
             }
             .accessibilityIdentifier("player.lyrics")
-            Menu {
-                ForEach([15, 30, 45, 60], id: \.self) { minutes in
-                    Button("\(minutes) minutes") { player.setSleepTimer(minutes: minutes) }
-                }
-                if player.sleepRemaining != nil {
-                    Button("Turn off timer", role: .destructive) { player.setSleepTimer(minutes: nil) }
-                }
-            } label: {
+            // A regular dynamically scaling SwiftUI button opens an Apple action sheet.
+            // Menu's internal static text was flagged by Apple's Dynamic Type audit.
+            Button { showSleepTimer = true } label: {
                 if let remaining = player.sleepRemaining {
                     HStack(spacing: 7) {
                         Image(systemName: "moon.fill")
                         Text(verbatim: PlayerTime.clock(remaining)).monospacedDigit()
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

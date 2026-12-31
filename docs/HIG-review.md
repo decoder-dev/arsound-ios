@@ -67,3 +67,17 @@ a dedicated largest-text empty-library UI test. The player uses a labeled
 close icon, exposes each visible clock as its own literal accessibility
 text with a description, and stacks the clocks and secondary controls
 at accessibility sizes. The unfiltered audits are still enabled.
+
+## Simulator audit iteration 3
+
+The exact third run passed 31 portable and 10 native tests plus 6 of 7 UI
+journeys; the empty library (standard and AX5), real dark AX5, search,
+playlist and Russian localization audits/journeys succeeded. The only
+remaining issue was Dynamic Type for the Menu's internal Timer label.
+The screenshots confirmed the native timer looked correct at standard size,
+but the AX5 empty CTA initially sat partly under the floating tab bar.
+This revision uses a regular scalable SwiftUI timer button with a native
+confirmation dialog, verifies activating and disabling the timer in a real
+UI journey, removes decorative artwork at AX sizes and verifies that the
+entire import action can scroll above the tab bar. All audit types remain
+enabled. Further exact CI and screenshot review are required.

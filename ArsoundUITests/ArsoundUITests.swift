@@ -185,6 +185,15 @@ final class ArsoundUITests: XCTestCase {
         tap(transport, "pause playback")
         wait(transport, NSPredicate(format: "label == %@", "Play"), "Full player did not pause")
         capture("04-now-playing-paused", app)
+        let timer = app.buttons["player.sleep"]
+        reveal(timer, in: app)
+        tap(timer, "open sleep timer")
+        tap(app.buttons["15 minutes"], "set the sleep timer")
+        wait(timer, NSPredicate(format: "value != %@", "Off"), "Sleep timer should be active")
+        capture("09-sleep-timer-active", app)
+        tap(timer, "reopen sleep timer")
+        tap(app.buttons["Turn off timer"], "turn off timer")
+        wait(timer, NSPredicate(format: "value == %@", "Off"), "Sleep timer should be off")
         let queue = app.buttons["player.queue"]
         reveal(queue, in: app)
         tap(queue, "open queue")
@@ -224,6 +233,13 @@ final class ArsoundUITests: XCTestCase {
         let importAction = expect(app.buttons["library.empty.import"], "accessible empty library import action")
         reveal(importAction, in: app)
         XCTAssertTrue(importAction.isHittable)
+        // The floating tab bar must not cover the CTA, even partially.
+        let tabs = app.tabBars.firstMatch
+        for _ in 0..<4 {
+            if importAction.frame.maxY <= tabs.frame.minY { break }
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertLessThanOrEqual(importAction.frame.maxY, tabs.frame.minY)
         capture("08-empty-library-AX5", app)
         try audit(app)
     }

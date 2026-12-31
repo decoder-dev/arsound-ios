@@ -86,10 +86,12 @@ private struct LibraryEmptyState: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 14) {
-                    Image(systemName: "music.note.list")
-                        .font(.system(size: 36, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "music.note.list")
+                            .font(.system(size: 36, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
                     Text("Your library starts here")
                         .font(.title2.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
@@ -126,6 +128,7 @@ private struct LibraryEmptyState: View {
                 .frame(maxWidth: 480)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 24)
+                .padding(.bottom, typeSize.isAccessibilitySize ? 24 : 0)
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
