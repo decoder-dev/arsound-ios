@@ -276,6 +276,7 @@ struct WaveView: View {
     @State private var capturedIDs: [UUID] = []
     @State private var isSavingWave = false
     @State private var waveSaved = false
+    @State private var showsWaveTracks = false
 
     private var recommendations: [Track] {
         library.wave.recommendations(tracks: library.tracks)
@@ -336,12 +337,24 @@ struct WaveView: View {
                 // its own native navigation destination and batch actions are in a
                 // native menu. Nothing is hidden or rendered underneath the tab bar.
                 Section {
-                    NavigationLink {
-                        List { waveTrackSections }
-                            .navigationTitle("Tracks")
-                            .navigationBarTitleDisplayMode(.inline)
-                    } label: { Text("Tracks") }
-                        .accessibilityIdentifier("wave.tracks")
+                    Button { showsWaveTracks = true } label: {
+                        HStack(spacing: 12) {
+                            Text("Tracks")
+                                .font(.body)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: "chevron.forward")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Color.primary)
+                        .padding(.vertical, 4)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("wave.tracks")
                 }
             } else {
                 if !displayedIDs.isEmpty {
@@ -363,6 +376,11 @@ struct WaveView: View {
         }
         .navigationTitle("My Wave")
         .navigationBarTitleDisplayMode(waveTextSize.isAccessibilitySize ? .inline : .automatic)
+        .navigationDestination(isPresented: $showsWaveTracks) {
+            List { waveTrackSections }
+                .navigationTitle("Tracks")
+                .navigationBarTitleDisplayMode(.inline)
+        }
         .alert("Save Wave as Playlist", isPresented: $showsPlaylistName) {
             TextField("Playlist Name", text: $playlistName)
             Button("Save") {
@@ -446,7 +464,7 @@ struct WaveView: View {
                     .foregroundStyle(.secondary)
             }
         } else {
-            Section("Recommended Tracks") {
+            Section(waveTextSize.isAccessibilitySize ? LocalizedStringKey("For You") : LocalizedStringKey("Recommended Tracks")) {
                 ForEach(recommendations) { track in
                     TrackRow(track: track, play: { player.startWave(startingTrack: track.id) })
                 }
