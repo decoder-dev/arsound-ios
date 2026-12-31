@@ -15,6 +15,9 @@ See [Apple Human Interface Guidelines](https://developer.apple.com/design/human-
 ## Features
 
 - Files import with local, owned copies; local library, favorites, search, metadata edits and playlists.
+- My Wave: finite personalized mix of imported tracks, listening-based ranking, early-skip cooldown,
+  exclusion/restore, local history and learning controls; save the wave to a playlist or favorites.
+- Managed local storage size (missing files reported separately).
 - A native mini-player, Now Playing sheet, queue editing, system transport, seek, repeat, shuffle,
   sleep timer, paused restoration and playback interruption handling.
 - User-provided plain or timed lyrics (LRC), native appearance preferences, public SoundCloud link

@@ -250,6 +250,7 @@ final class ArsoundUITests: XCTestCase {
         let empty = expect(app.buttons["library.empty.import"], "localized import action")
         XCTAssertEqual(empty.label, "Импортировать аудио")
         expect(app.tabBars.buttons["Медиатека"], "localized library tab")
+        expect(app.tabBars.buttons["Моя волна"], "localized wave tab")
         expect(app.tabBars.buttons["Плейлисты"], "localized playlists tab")
         expect(app.tabBars.buttons["Поиск"], "localized search tab")
         capture("07-russian-empty-library", app)
@@ -258,4 +259,34 @@ final class ArsoundUITests: XCTestCase {
     // Passing these tests is not a physical audio, AirPlay/Bluetooth, lock-screen, interruption
     // or manual VoiceOver certification. Tapping the system picker is tested; third-party Files
     // providers and selecting an actual iCloud document still need device validation.
+    @MainActor
+    func testWaveStartsExcludesAndRestoresWithoutDeletingTrack() throws {
+        let run = UUID()
+        let app = launch(runID: run, seed: true)
+        tap(app.tabBars.buttons["My Wave"], "My Wave tab")
+        let play = expect(app.buttons["wave.play"], "start local wave")
+        capture("10-my-wave", app)
+        tap(play, "play local wave")
+        expectMini(app, transportLabel: "Pause")
+        capture("11-wave-playing", app)
+        tap(app.buttons["player.open"], "open wave player")
+        let exclude = app.buttons["wave.notForMe"]
+        reveal(exclude, in: app)
+        tap(exclude, "exclude current track from recommendations")
+        tap(app.buttons["player.close"], "close wave player")
+        expect(play, "wave start after exclusion")
+        wait(play, NSPredicate(format: "enabled == false"), "Excluded track must not be recommended")
+        tap(app.buttons["wave.settings"], "wave settings")
+        let restore = buttons(app, prefix: "wave.restore.").firstMatch
+        expect(restore, "excluded track restore action")
+        capture("12-wave-exclusions", app)
+        tap(restore, "restore track to recommendations")
+        wait(restore, NSPredicate(format: "exists == false"), "Track restored to wave")
+        app.terminate()
+        let relaunched = launch(runID: run, reset: false)
+        expect(buttons(relaunched, prefix: "track.play.").firstMatch, "original local music still exists")
+        tap(relaunched.tabBars.buttons["My Wave"], "wave after relaunch")
+        XCTAssertTrue(expect(relaunched.buttons["wave.play"], "restored recommendation").isEnabled)
+    }
+
 }

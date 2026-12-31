@@ -65,6 +65,21 @@ struct TrackRow: View {
                     if track.isFavorite { Label("Remove from Favorites", systemImage: "heart.slash") }
                     else { Label("Add to Favorites", systemImage: "heart") }
                 }
+                if !library.wave.excluded.contains(track.id) {
+                    Button { player.startWave(seed: track.id) } label: {
+                        Label("My Wave by This Track", systemImage: "waveform")
+                    }
+                    Button { Task { await player.markNotForMe(track.id) } } label: {
+                        Label("Not for Me", systemImage: "hand.thumbsdown")
+                    }
+                } else {
+                    Button {
+                        Task {
+                            do { try await library.setExcluded(track.id, excluded: false) }
+                            catch { library.error = error.localizedDescription }
+                        }
+                    } label: { Label("Restore to My Wave", systemImage: "arrow.uturn.backward") }
+                }
                 Button { panel = .playlists } label: { Label("Add to Playlist", systemImage: "text.badge.plus") }
                 Button { panel = .metadata } label: { Label("Edit Track Info", systemImage: "pencil") }
                 Divider()

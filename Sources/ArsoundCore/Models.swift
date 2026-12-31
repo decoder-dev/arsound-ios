@@ -79,16 +79,20 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var queue: PlaybackQueue
     public var position: Double
     public var bookmarks: [SoundCloudBookmark]
+    public var wave: WaveState?
+    public var isWaveQueue: Bool?
 
     public init(schemaVersion: Int = LibrarySnapshot.currentSchemaVersion,
                 tracks: [Track] = [], playlists: [Playlist] = [],
                 queue: PlaybackQueue = PlaybackQueue(), position: Double = 0,
-                bookmarks: [SoundCloudBookmark] = []) {
+                bookmarks: [SoundCloudBookmark] = [], wave: WaveState? = nil, isWaveQueue: Bool? = nil) {
         self.schemaVersion = schemaVersion
         self.tracks = tracks
         self.playlists = playlists
         self.queue = queue
         self.position = position
         self.bookmarks = bookmarks
+        self.wave = wave
+        self.isWaveQueue = isWaveQueue
     }
 }

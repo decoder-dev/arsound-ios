@@ -164,4 +164,43 @@ final class PlaybackIntegrationTests: XCTestCase {
         player.toggle()
         await store.flushPendingWrites()
     }
+    @MainActor
+    func testRealWaveShortListeningAndExclusionPersistAcrossRelaunch() async throws {
+        let fixture = try Fixture()
+        defer { fixture.dispose() }
+        let a = try fixture.recording("Short", seconds: 3)
+        let b = try fixture.recording("Next", seconds: 12)
+        let store = LibraryStore(repository: LibraryRepository(root: fixture.library))
+        await store.importFiles([a, b])
+        let first = try XCTUnwrap(store.tracks.first { $0.title == "Short" })
+        let second = try XCTUnwrap(store.tracks.first { $0.title == "Next" })
+        let player = PlaybackController(store: store)
+        defer { if player.wantsPlayback { player.toggle() } }
+        player.play(trackIDs: [second.id, second.id])
+        player.startWave(seed: first.id)
+        XCTAssertTrue(player.isWaveQueue)
+        XCTAssertEqual(player.queue.entries.map(\.trackID), [first.id, second.id])
+        try await waitFor("short track ends naturally", player: player) {
+            player.currentTrack?.id == second.id && player.isPlaying && player.position > 0.2
+        }
+        await store.flushPendingWrites()
+        XCTAssertEqual(store.wave.records[first.id]?.qualifiedPlays, 1)
+        await player.markNotForMe(second.id)
+        await store.flushPendingWrites()
+        XCTAssertTrue(store.wave.excluded.contains(second.id))
+        XCTAssertTrue(store.tracks.contains { $0.id == second.id })
+        XCTAssertFalse(player.wantsPlayback, "Excluding final wave track must not replay a previous one.")
+        XCTAssertFalse(player.queue.entries.contains { $0.trackID == second.id })
+        let reopened = LibraryStore(repository: LibraryRepository(root: fixture.library))
+        await reopened.load()
+        XCTAssertEqual(reopened.wave.records[first.id]?.qualifiedPlays, 1)
+        XCTAssertTrue(reopened.wave.excluded.contains(second.id))
+        let restored = PlaybackController(store: reopened)
+        XCTAssertFalse(restored.wantsPlayback)
+        XCTAssertTrue(restored.isWaveQueue)
+        XCTAssertEqual(restored.queue.entries.map(\.trackID), [first.id])
+        try await reopened.setExcluded(second.id, excluded: false)
+        XCTAssertFalse(reopened.wave.excluded.contains(second.id))
+    }
+
 }

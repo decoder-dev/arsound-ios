@@ -5,6 +5,8 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var library: LibraryStore
     @AppStorage("appearanceMode") private var appearance = "system"
+    @State private var storedBytes: Int64?
+    @State private var unavailableFiles = 0
 
     var body: some View {
         Form {
@@ -19,12 +21,28 @@ struct SettingsView: View {
             Section("Your Library") {
                 LabeledContent("Tracks", value: library.tracks.count.formatted())
                 LabeledContent("Playlists", value: library.playlists.count.formatted())
+                if let storedBytes {
+                    LabeledContent("Imported File Storage", value: ByteCountFormatter.string(fromByteCount: storedBytes, countStyle: .file))
+                    if unavailableFiles > 0 {
+                        Text("Unavailable library files: \(unavailableFiles)").foregroundStyle(.secondary)
+                    }
+                } else {
+                    ProgressView("Calculating Storage…")
+                }
                 NavigationLink {
                     PublicBookmarksView()
                 } label: {
                     Label("SoundCloud Bookmarks", systemImage: "bookmark")
                 }
                 .accessibilityIdentifier("settings.bookmarks")
+            }
+            Section("Listening") {
+                NavigationLink { WaveSettingsView() } label: {
+                    Label("My Wave", systemImage: "waveform")
+                }
+                NavigationLink { ListeningHistoryView() } label: {
+                    Label("Listening History", systemImage: "clock")
+                }
             }
             Section("Privacy") {
                 Text("Arsound stores imported audio, lyrics and playlists on this device. It doesn’t upload your library or require an account.")
@@ -40,6 +58,12 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .task(id: library.tracks.map(\.fileName)) {
+            let storage = await library.managedStorageSize()
+            guard !Task.isCancelled else { return }
+            storedBytes = storage.bytes
+            unavailableFiles = storage.unavailable
+        }
     }
 }
 

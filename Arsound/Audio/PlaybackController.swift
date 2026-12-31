@@ -8,6 +8,7 @@ import Foundation
 @MainActor
 final class PlaybackController: ObservableObject {
     @Published private(set) var queue = PlaybackQueue()
+    @Published private(set) var isWaveQueue = false
     @Published private(set) var currentTrack: Track?
     @Published private(set) var position: Double = 0
     @Published private(set) var duration: Double = 0
@@ -33,6 +34,7 @@ final class PlaybackController: ObservableObject {
     private var loadTask: Task<Void, Never>?
     private var subscriptions: ItemSubscriptions?
     private var persistedPosition: Double = 0
+    private var listening = ListeningMeter()
     private var artworkFile: String?
     private var artworkTask: Task<Void, Never>?
     private var sleepDeadline: ContinuousClock.Instant?
@@ -50,6 +52,13 @@ final class PlaybackController: ObservableObject {
         didRestore = true
         let snapshot = store.snapshot
         queue = snapshot.queue
+        isWaveQueue = snapshot.isWaveQueue == true
+        if isWaveQueue {
+            queue.removeTracks(store.wave.excluded)
+            queue.repeatMode = .off
+            queue.setShuffle(false)
+            if queue.current == nil { isWaveQueue = false }
+        }
         let found = Set(snapshot.tracks.map(\.id))
         let missing = Set(queue.entries.map(\.trackID)).subtracting(found)
         if !missing.isEmpty { queue.removeTracks(missing) }
@@ -63,15 +72,48 @@ final class PlaybackController: ObservableObject {
         let candidates = trackIDs.enumerated().filter { valid.contains($0.element) }
         guard !candidates.isEmpty else { return }
         let chosen = candidates.firstIndex { $0.offset >= max(0, index) } ?? candidates.count - 1
+        finishListening(skipped: true)
+        isWaveQueue = false
         queue.setTracks(candidates.map { $0.element }, startingAt: chosen)
         installSelection(autoplay: true)
         persist()
+    }
+
+    /// One finite locally ranked wave. A new wave intentionally replaces manual queue contents.
+    func startWave(seed: UUID? = nil, startingTrack: UUID? = nil) {
+        let tracks = store.wave.recommendations(tracks: store.tracks, seed: seed)
+        guard !tracks.isEmpty else { return }
+        let index = startingTrack.flatMap { id in tracks.firstIndex { $0.id == id } } ?? 0
+        finishListening(skipped: true)
+        isWaveQueue = true
+        // Explicitly reset repeat/shuffle only for this finite recommendation queue.
+        queue = PlaybackQueue(entries: tracks.map { QueueEntry(trackID: $0.id) }, currentIndex: index)
+        installSelection(autoplay: true)
+        persist()
+    }
+
+    func markNotForMe(_ id: UUID) async {
+        do { try await store.setExcluded(id, excluded: true) }
+        catch { store.error = error.localizedDescription; return }
+        guard isWaveQueue else { return }
+        let wasCurrent = queue.current?.trackID == id
+        let hasSuccessor = queue.currentIndex.map { i in
+            queue.entries.dropFirst(i + 1).contains { $0.trackID != id }
+        } ?? false
+        let shouldContinue = wantsPlayback && hasSuccessor
+        if wasCurrent { finishListening(skipped: false) }
+        queue.removeTracks([id])
+        if wasCurrent { installSelection(autoplay: shouldContinue) }
+        if queue.current == nil { isWaveQueue = false }
+        persist()
+        updateNowPlaying()
     }
 
     func toggle() { if wantsPlayback { pause() } else { resume() } }
 
     func next() {
         guard queue.advance(automatic: false) != nil else { return }
+        finishListening(skipped: true)
         installSelection(autoplay: wantsPlayback)
         persist()
     }
@@ -80,12 +122,15 @@ final class PlaybackController: ObservableObject {
         guard currentTrack != nil else { return }
         samplePosition()
         if position > 3 || queue.previous() == nil { seek(to: 0); return }
+        finishListening(skipped: true)
         installSelection(autoplay: wantsPlayback)
         persist()
     }
 
     func seek(to seconds: Double) {
         guard currentTrack != nil, seconds.isFinite else { return }
+        captureListening()
+        listening.breakContinuity()
         reachedEnd = false
         position = bounded(seconds)
         if isReady { issueSeek() } else { needsSeek = true }
@@ -95,6 +140,7 @@ final class PlaybackController: ObservableObject {
 
     func playNext(trackID: UUID) {
         guard store.track(id: trackID) != nil else { return }
+        isWaveQueue = false // A manual insertion turns the wave into an ordinary queue.
         let wasEmpty = queue.current == nil
         queue.insertNext(trackID: trackID)
         if wasEmpty { installSelection(autoplay: false) }
@@ -103,24 +149,27 @@ final class PlaybackController: ObservableObject {
 
     func append(trackID: UUID) {
         guard store.track(id: trackID) != nil else { return }
+        isWaveQueue = false
         let wasEmpty = queue.current == nil
         queue.append(trackID: trackID)
         if wasEmpty { installSelection(autoplay: false) }
         queueChanged()
     }
 
-    func setRepeat(_ mode: RepeatMode) { queue.repeatMode = mode; queueChanged() }
-    func toggleShuffle() { queue.setShuffle(!queue.shuffleEnabled); queueChanged() }
+    func setRepeat(_ mode: RepeatMode) { isWaveQueue = false; queue.repeatMode = mode; queueChanged() }
+    func toggleShuffle() { isWaveQueue = false; queue.setShuffle(!queue.shuffleEnabled); queueChanged() }
 
     func remove(entryID: UUID) {
         let old = queue.current?.id
         queue.remove(entryID: entryID)
-        if queue.current?.id != old { installSelection(autoplay: wantsPlayback) }
+        if queue.current?.id != old { finishListening(skipped: false); installSelection(autoplay: wantsPlayback) }
+        if queue.current == nil { isWaveQueue = false }
         queueChanged()
     }
 
     func select(entryID: UUID) {
         guard queue.select(entryID: entryID) != nil else { return }
+        finishListening(skipped: true)
         installSelection(autoplay: true)
         queueChanged()
     }
@@ -145,11 +194,12 @@ final class PlaybackController: ObservableObject {
             if !isReady { duration = validDuration(fresh?.duration ?? 0) }
             updateNowPlaying()
         }
+        if queue.current == nil { isWaveQueue = false }
         if !missing.isEmpty { queueChanged() }
     }
 
     /// Snapshot the latest *actual* clock when possible, e.g. on scene backgrounding.
-    func checkpoint() { samplePosition(); persist() }
+    func checkpoint() { captureListening(); samplePosition(); persist() }
 
     func setSleepTimer(minutes: Int?) {
         sleepTask?.cancel(); sleepTask = nil
@@ -186,7 +236,7 @@ final class PlaybackController: ObservableObject {
         persistedPosition = position
         // The published snapshot can lag an already queued write. Persist relative to the
         // store's ordered commit chain, even if a quick Undo matches the old published value.
-        store.savePlayback(queue: queue, position: position)
+        store.savePlayback(queue: queue, position: position, isWaveQueue: isWaveQueue)
     }
 
     private func validDuration(_ value: Double) -> Double { value.isFinite && value > 0 ? value : 0 }
@@ -197,6 +247,7 @@ final class PlaybackController: ObservableObject {
 
     private func installSelection(autoplay: Bool, offset: Double = 0) {
         discardItem()
+        listening = ListeningMeter()
         mayResumeOccurrence = nil
         currentTrack = queue.current.flatMap { store.track(id: $0.trackID) }
         duration = validDuration(currentTrack?.duration ?? 0)
@@ -314,6 +365,8 @@ final class PlaybackController: ObservableObject {
     }
 
     private func pause(releaseAudio: Bool = true) {
+        captureListening()
+        listening.breakContinuity()
         mayResumeOccurrence = nil
         wantsPlayback = false
         player.pause()
@@ -333,6 +386,7 @@ final class PlaybackController: ObservableObject {
         guard isReady else { return }
         let ticket = UUID(), token = epoch
         let goal = bounded(position)
+        listening.breakContinuity()
         activeSeek = ticket; needsSeek = false
         player.seek(to: CMTime(seconds: goal, preferredTimescale: 600),
                     toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
@@ -351,7 +405,14 @@ final class PlaybackController: ObservableObject {
     private func transportChanged(epoch token: UUID) {
         guard epoch == token else { return }
         let actual = wantsPlayback && player.timeControlStatus == .playing
-        if isPlaying != actual { isPlaying = actual; samplePosition(); updateNowPlaying() }
+        if isPlaying != actual {
+            captureListening()
+            listening.breakContinuity()
+            isPlaying = actual
+            captureListening()
+            samplePosition()
+            updateNowPlaying()
+        }
     }
 
     /// Reread the *current* time instead of using a clock value captured before a seek.
@@ -361,8 +422,28 @@ final class PlaybackController: ObservableObject {
         if observed.isFinite { position = bounded(observed) }
     }
 
+    private func captureListening(ended: Bool = false) {
+        guard let track = currentTrack, isReady, activeSeek == nil, !needsSeek else {
+            listening.breakContinuity(); return
+        }
+        let observed = player.currentTime().seconds
+        listening.observe(position: observed, at: Date(), playing: isPlaying && wantsPlayback)
+        if listening.takeQualification(duration: duration, ended: ended) {
+            store.recordHeard(track.id)
+        }
+    }
+
+    private func finishListening(skipped: Bool) {
+        captureListening()
+        if skipped, listening.isEarlySkip, let id = currentTrack?.id {
+            store.recordEarlySkip(id)
+        }
+        listening.breakContinuity()
+    }
+
     private func tick(epoch token: UUID) {
         guard epoch == token else { return }
+        captureListening()
         samplePosition()
         // Backgrounding, pause, seeks and track changes checkpoint immediately.
         // Throttle whole-library snapshots during uninterrupted playback.
@@ -376,6 +457,7 @@ final class PlaybackController: ObservableObject {
             let end = item.duration.seconds, clock = item.currentTime().seconds
             if end.isFinite, clock.isFinite, clock + 0.1 < end { return }
         }
+        captureListening(ended: true)
         if queue.advance(automatic: true) != nil {
             installSelection(autoplay: true)
         } else {
@@ -388,8 +470,10 @@ final class PlaybackController: ObservableObject {
     }
 
     private func failed() {
+        captureListening()
         samplePosition()
         discardItem()
+        listening.breakContinuity()
         wantsPlayback = false; mayResumeOccurrence = nil
         needsSeek = position > 0
         releaseSession(); updateNowPlaying(); persist()

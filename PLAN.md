@@ -85,3 +85,26 @@ A service catalogue would require explicit provider permission and verified inte
 - MediaPlayer: https://developer.apple.com/documentation/mediaplayer/becoming-a-now-playable-app
 - SoundCloud term boundaries: https://developers.soundcloud.com/docs/api/terms-of-use
 - Apple App Review 5.2: https://developer.apple.com/app-store/review/guidelines/#intellectual-property
+
+## Phase 8 — upstream functional behavior (local implementation)
+
+The follow-up prioritizes Arsound's distinctive My Wave, "Not for me",
+listening-based seeds and offline-first state rather than copying the
+Android SoundCloud patch mechanism. The native iPhone version ranks only
+imported recordings. Favorites and actually heard tracks contribute artist
+affinity; the newest/least-recently heard eligible tracks diversify ties.
+Metadata duplicates by artist/title are suppressed, explicit remix/speed
+variants remain. Real playback clocks, not seek positions, qualify after
+45 seconds or actual completion of a short recording. Explicit skips within
+15 seconds cool off three days; exclusions persist until restored.
+A wave replaces the previous queue, avoids repeats, and stops when the
+finite local catalog finishes. Manual queue additions/repeat/shuffle convert
+it into an ordinary queue. Exclusions affect recommendations, not saved
+playlists, favorites, or search. Listening history and learning controls stay
+on-device, separate from exclusions. Legacy snapshots decode without migration
+or data loss. Native controls use system navigation and user-initiated actions.
+
+The original Android project also changes commercial-service behavior; a
+native alternative on-demand SoundCloud service and offline downloads of
+API user content require explicit licensing and are not implemented. See
+[SoundCloud API Terms](https://developers.soundcloud.com/docs/api/terms-of-use).

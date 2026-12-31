@@ -17,7 +17,7 @@ struct RootView: View {
     @State private var notices: [AppNotice] = []
     @AppStorage("appearanceMode") private var appearanceMode = "system"
 
-    private enum Destination: Hashable { case library, playlists, search, settings }
+    private enum Destination: Hashable { case library, wave, playlists, search, settings }
 
     var body: some View {
         Group {
@@ -82,6 +82,9 @@ struct RootView: View {
             tab { LibraryView() }
                 .tabItem { Label("Library", systemImage: "music.note.house") }
                 .tag(Destination.library)
+            tab { WaveView() }
+                .tabItem { Label("My Wave", systemImage: "waveform") }
+                .tag(Destination.wave)
             tab { PlaylistsView() }
                 .tabItem { Label("Playlists", systemImage: "music.note.list") }
                 .tag(Destination.playlists)

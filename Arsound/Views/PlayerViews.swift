@@ -184,6 +184,19 @@ struct NowPlayingView: View {
             transport
             Divider().accessibilityHidden(true)
             utilities(track)
+            if player.isWaveQueue {
+                Button {
+                    Task { await player.markNotForMe(track.id) }
+                } label: {
+                    Label("Not for Me", systemImage: "hand.thumbsdown")
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("wave.notForMe")
+            }
         }
     }
 

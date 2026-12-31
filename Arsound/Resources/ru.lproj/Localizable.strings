@@ -213,3 +213,36 @@
 "Elapsed time" = "Прошло времени";
 
 "Remaining time" = "Осталось времени";
+
+"My Wave" = "Моя волна";
+"My Wave by This Track" = "Моя волна по треку";
+"Not for Me" = "Не для меня";
+"Restore to My Wave" = "Вернуть в Мою волну";
+"Listening" = "Прослушивания";
+"Listening History" = "История прослушиваний";
+"Music for You" = "Музыка для тебя";
+"A personal mix from your imported music, based on favorites and listening." = "Персональная подборка из твоей музыки на основе избранного и прослушиваний.";
+"Pause Wave" = "Приостановить волну";
+"Resume Wave" = "Продолжить волну";
+"Play My Wave" = "Включить Мою волну";
+"Start New Wave" = "Начать новую волну";
+"Wave Queue" = "Очередь волны";
+"No eligible tracks. Import music or restore excluded tracks in My Wave settings." = "Нет подходящих треков. Импортируйте музыку или верните исключённые треки в настройках волны.";
+"Recommended Tracks" = "Рекомендации";
+"My Wave Settings" = "Настройки волны";
+"Learn From Listening" = "Учитывать прослушивания";
+"Clear Listening History" = "Очистить историю прослушиваний";
+"Listening history stays on this device. Turning learning off stops recording new listening and skips. Favorites and exclusions still work." = "История хранится на этом устройстве. После отключения новые прослушивания и пропуски не записываются. Избранное и исключения продолжат работать.";
+"No excluded tracks" = "Нет исключённых треков";
+"Clear Listening History?" = "Очистить историю прослушиваний?";
+"Clear History" = "Очистить историю";
+"Favorites, your music and excluded tracks are kept." = "Избранное, музыка и исключённые треки сохранятся.";
+"Your listening history will appear here after you listen to tracks." = "История появится здесь после прослушивания треков.";
+"Save Wave as Playlist" = "Сохранить волну как плейлист";
+"Favorite All Tracks" = "Все треки в избранное";
+"Favorite All Tracks?" = "Добавить все треки в избранное?";
+"Add the current wave’s tracks to your local favorites." = "Добавить треки текущей волны в избранное на устройстве.";
+"Playlist Saved" = "Плейлист сохранён";
+"Imported File Storage" = "Хранилище импортированных файлов";
+"Unavailable library files: %lld" = "Недоступные файлы: %lld";
+"Calculating Storage…" = "Подсчёт хранилища…";

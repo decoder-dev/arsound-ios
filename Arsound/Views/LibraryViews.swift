@@ -262,3 +262,242 @@ struct SearchView: View {
         .modifier(LocalAudioImporter(presented: $showImporter))
     }
 }
+
+/// Local-only analogue of Arsound My Wave. Never imply that a finite offline collection
+/// can discover a remote catalog. The queue retains its identity when switching tabs.
+@MainActor
+struct WaveView: View {
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: PlaybackController
+    @State private var showsPlaylistName = false
+    @State private var showsFavoriteConfirmation = false
+    @State private var playlistName = ""
+    @State private var capturedIDs: [UUID] = []
+    @State private var isSavingWave = false
+    @State private var waveSaved = false
+
+    private var recommendations: [Track] {
+        library.wave.recommendations(tracks: library.tracks)
+    }
+
+    private var displayedIDs: [UUID] {
+        player.isWaveQueue ? player.queue.entries.map(\.trackID) : recommendations.map(\.id)
+    }
+
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    Image(systemName: "waveform")
+                        .font(.largeTitle).foregroundStyle(Color("AccentColor"))
+                        .accessibilityHidden(true)
+                    Text("Music for You").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Text("A personal mix from your imported music, based on favorites and listening.")
+                        .font(.body).foregroundStyle(.secondary)
+                    if player.isWaveQueue && player.currentTrack != nil {
+                        Button {
+                            player.toggle()
+                        } label: {
+                            if player.wantsPlayback { Label("Pause Wave", systemImage: "pause.fill") }
+                            else { Label("Resume Wave", systemImage: "play.fill") }
+                        }
+                        .arsoundPrimaryAction()
+                        .accessibilityIdentifier("wave.toggle")
+                    } else {
+                        Button { player.startWave() } label: {
+                            Label("Play My Wave", systemImage: "play.fill")
+                        }
+                        .arsoundPrimaryAction()
+                        .disabled(recommendations.isEmpty)
+                        .accessibilityIdentifier("wave.play")
+                    }
+                    if player.isWaveQueue {
+                        Button("Start New Wave") { player.startWave() }
+                            .disabled(recommendations.isEmpty)
+                            .accessibilityIdentifier("wave.restart")
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+            if !displayedIDs.isEmpty {
+                Section {
+                    Button {
+                        capturedIDs = displayedIDs
+                        playlistName = String(localized: "My Wave")
+                        showsPlaylistName = true
+                    } label: { Label("Save Wave as Playlist", systemImage: "plus.rectangle.on.rectangle") }
+                        .disabled(isSavingWave)
+                        .accessibilityIdentifier("wave.savePlaylist")
+                    Button {
+                        capturedIDs = displayedIDs
+                        showsFavoriteConfirmation = true
+                    } label: { Label("Favorite All Tracks", systemImage: "heart") }
+                        .disabled(isSavingWave)
+                        .accessibilityIdentifier("wave.favoriteAll")
+                }
+            }
+            if player.isWaveQueue && !player.queue.entries.isEmpty {
+                Section("Wave Queue") {
+                    ForEach(player.queue.entries) { entry in
+                        if let track = library.track(id: entry.trackID) {
+                            TrackRow(track: track, play: { player.select(entryID: entry.id) })
+                                .accessibilityAddTraits(player.queue.current?.id == entry.id ? .isSelected : [])
+                        }
+                    }
+                }
+            } else if recommendations.isEmpty {
+                Section {
+                    Text("No eligible tracks. Import music or restore excluded tracks in My Wave settings.")
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Section("Recommended Tracks") {
+                    ForEach(recommendations) { track in
+                        TrackRow(track: track, play: { player.startWave(startingTrack: track.id) })
+                    }
+                }
+            }
+        }
+        .navigationTitle("My Wave")
+        .alert("Save Wave as Playlist", isPresented: $showsPlaylistName) {
+            TextField("Playlist Name", text: $playlistName)
+            Button("Save") {
+                let ids = capturedIDs, name = playlistName
+                isSavingWave = true
+                Task {
+                    defer { isSavingWave = false }
+                    do { try await library.saveNewPlaylist(name: name, trackIDs: ids); waveSaved = true }
+                    catch { library.error = error.localizedDescription }
+                }
+            }
+            .disabled(playlistName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Favorite All Tracks?", isPresented: $showsFavoriteConfirmation, titleVisibility: .visible) {
+            Button("Add to Favorites") {
+                let ids = Set(capturedIDs)
+                isSavingWave = true
+                Task {
+                    defer { isSavingWave = false }
+                    do { try await library.favoriteAll(ids) }
+                    catch { library.error = error.localizedDescription }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Add the current wave’s tracks to your local favorites.") }
+        .alert("Playlist Saved", isPresented: $waveSaved) { Button("OK", role: .cancel) {} }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { WaveSettingsView() } label: {
+                    Image(systemName: "gearshape").accessibilityLabel("My Wave Settings")
+                }
+                .accessibilityIdentifier("wave.settings")
+            }
+        }
+    }
+}
+
+@MainActor
+struct WaveSettingsView: View {
+    @EnvironmentObject private var library: LibraryStore
+    @State private var confirmClear = false
+    @State private var saving = false
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Learn From Listening", isOn: Binding(
+                    get: { library.wave.learnsFromListening },
+                    set: { enabled in
+                        saving = true
+                        Task {
+                            defer { saving = false }
+                            do { try await library.setWaveLearning(enabled) }
+                            catch { library.error = error.localizedDescription }
+                        }
+                    }
+                ))
+                .disabled(saving)
+                .accessibilityIdentifier("wave.learning")
+                NavigationLink { ListeningHistoryView() } label: { Text("Listening History") }
+                Button("Clear Listening History", role: .destructive) { confirmClear = true }
+                    .disabled(library.wave.records.isEmpty)
+            } footer: {
+                Text("Listening history stays on this device. Turning learning off stops recording new listening and skips. Favorites and exclusions still work.")
+            }
+            Section("Not for Me") {
+                let excluded = library.tracks.filter { library.wave.excluded.contains($0.id) }
+                if excluded.isEmpty {
+                    Text("No excluded tracks").foregroundStyle(.secondary)
+                } else {
+                    ForEach(excluded) { track in
+                        HStack(alignment: .center) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: track.title).font(.body)
+                                if !track.artist.isEmpty { Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary) }
+                            }
+                            Spacer(minLength: 4)
+                            Button {
+                                Task {
+                                    do { try await library.setExcluded(track.id, excluded: false) }
+                                    catch { library.error = error.localizedDescription }
+                                }
+                            } label: {
+                                Image(systemName: "arrow.uturn.backward")
+                                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Restore to My Wave")
+                            .accessibilityValue(Text(verbatim: track.title))
+                            .accessibilityIdentifier("wave.restore.\(track.id.uuidString)")
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("My Wave Settings")
+        .confirmationDialog("Clear Listening History?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear History", role: .destructive) {
+                Task {
+                    do { try await library.clearWaveHistory() }
+                    catch { library.error = error.localizedDescription }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Favorites, your music and excluded tracks are kept.") }
+    }
+}
+
+@MainActor
+struct ListeningHistoryView: View {
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var player: PlaybackController
+
+    private var heard: [Track] {
+        library.tracks.filter { library.wave.records[$0.id]?.lastHeard != nil }.sorted {
+            (library.wave.records[$0.id]?.lastHeard ?? .distantPast) >
+            (library.wave.records[$1.id]?.lastHeard ?? .distantPast)
+        }
+    }
+
+    var body: some View {
+        List {
+            if heard.isEmpty {
+                Section {
+                    Text("Your listening history will appear here after you listen to tracks.")
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                ForEach(heard) { track in
+                    VStack(alignment: .leading, spacing: 2) {
+                        TrackRow(track: track, play: { player.play(trackIDs: [track.id]) })
+                        if let date = library.wave.records[track.id]?.lastHeard {
+                            Text(date.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Listening History")
+    }
+}

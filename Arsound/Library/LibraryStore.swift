@@ -25,6 +25,50 @@ final class LibraryStore: ObservableObject {
     var tracks: [Track] { snapshot.tracks }
     var playlists: [Playlist] { snapshot.playlists }
     var bookmarks: [SoundCloudBookmark] { snapshot.bookmarks }
+    var wave: WaveState { snapshot.wave ?? WaveState() }
+
+    func setExcluded(_ id: UUID, excluded: Bool) async throws {
+        try await mutateAwait { state in
+            guard state.tracks.contains(where: { $0.id == id }) else { return }
+            var wave = state.wave ?? WaveState()
+            if excluded { wave.excluded.insert(id) } else { wave.excluded.remove(id) }
+            state.wave = wave
+        }
+    }
+
+    func recordHeard(_ id: UUID, at date: Date = Date()) {
+        mutate { state in
+            guard state.tracks.contains(where: { $0.id == id }) else { return }
+            var wave = state.wave ?? WaveState()
+            wave.recordHeard(id, at: date)
+            state.wave = wave
+        }
+    }
+
+    func recordEarlySkip(_ id: UUID, at date: Date = Date()) {
+        mutate { state in
+            guard state.tracks.contains(where: { $0.id == id }) else { return }
+            var wave = state.wave ?? WaveState()
+            wave.recordEarlySkip(id, at: date)
+            state.wave = wave
+        }
+    }
+
+    func setWaveLearning(_ enabled: Bool) async throws {
+        try await mutateAwait { state in
+            var wave = state.wave ?? WaveState()
+            wave.learnsFromListening = enabled
+            state.wave = wave
+        }
+    }
+
+    func clearWaveHistory() async throws {
+        try await mutateAwait { state in
+            var wave = state.wave ?? WaveState()
+            wave.records.removeAll()
+            state.wave = wave
+        }
+    }
 
     func track(id: UUID) -> Track? { tracks.first { $0.id == id } }
     func mediaURL(for track: Track) async throws -> URL { try await repository.mediaURL(for: track.fileName) }
@@ -177,6 +221,33 @@ final class LibraryStore: ObservableObject {
         }
     }
 
+    func favoriteAll(_ ids: Set<UUID>) async throws {
+        try await mutateAwait { state in
+            for index in state.tracks.indices where ids.contains(state.tracks[index].id) {
+                state.tracks[index].isFavorite = true
+            }
+        }
+    }
+
+    /// Show only bytes of known managed files. Missing entries aren't counted as zero-size
+    /// valid media; callers can present the unavailable count separately.
+    func managedStorageSize() async -> (bytes: Int64, unavailable: Int) {
+        let names = Self.mediaNames(in: snapshot)
+        var bytes: Int64 = 0, unavailable = 0
+        for name in names {
+            do {
+                let url = try await repository.mediaURL(for: name)
+                guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size >= 0 else {
+                    unavailable += 1
+                    continue
+                }
+                let (next, overflow) = bytes.addingReportingOverflow(Int64(size))
+                bytes = overflow ? Int64.max : next
+            } catch { unavailable += 1 }
+        }
+        return (bytes, unavailable)
+    }
+
     func toggleFavorite(_ id: UUID) {
         mutate { state in
             guard let index = state.tracks.firstIndex(where: { $0.id == id }) else { return }
@@ -235,6 +306,7 @@ final class LibraryStore: ObservableObject {
                 guard let track = self.track(id: id) else { return }
                 try await self.commit { state in
                     state.tracks.removeAll { $0.id == id }
+                    state.wave?.forget(id)
                     for i in state.playlists.indices { state.playlists[i].trackIDs.removeAll { $0 == id } }
                     let prior = state.queue.current?.id
                     state.queue.removeTracks([id])
@@ -327,12 +399,13 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    func savePlayback(queue: PlaybackQueue, position: Double) {
+    func savePlayback(queue: PlaybackQueue, position: Double, isWaveQueue: Bool = false) {
         mutate { state in
             var sanitized = queue
             let knownIDs = Set(state.tracks.map(\.id))
             sanitized.removeTracks(Set(queue.entries.map(\.trackID)).subtracting(knownIDs))
             state.queue = sanitized
+            state.isWaveQueue = isWaveQueue && sanitized.current != nil
             guard let id = sanitized.current?.trackID, sanitized.current?.id == queue.current?.id,
                   let duration = state.tracks.first(where: { $0.id == id })?.duration,
                   position.isFinite, position >= 0 else {
