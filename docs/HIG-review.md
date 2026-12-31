@@ -95,3 +95,14 @@ sizes and a flexible vertical list at large sizes. The visible timer label
 stays constant and receives a contextual hint instead of a different label;
 the active countdown remains visible and announced as the button's value.
 No accessibility audit filters are introduced.
+
+## My Wave initial acceptance
+
+The exact a6dae81354edf18e560e18603eb96bc3688f3453 run (#53044683843)
+passed 37 portable tests, 11 hosted and 8 UI tests (56/56), the generic
+unsigned Release build and all existing unfiltered system audits. The
+12 actual iPhone 17/iOS 26.5 screenshots show the fifth tab in English
+and Russian, My Wave and its live queue, the exclusion restore view,
+both appearances and unobscured AX5 import. Follow-up acceptance includes
+batch favorites, save-as-playlist, local storage bytes/missing files,
+learning/clear privacy behavior and an unfiltered largest-text Wave audit.

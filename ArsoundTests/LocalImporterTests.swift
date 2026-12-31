@@ -223,4 +223,44 @@ final class LocalImporterTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: catalog), damaged)
     }
 
+    @MainActor
+    func testWaveBatchActionsStorageAndPrivacySurviveRelaunch() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let repo = LibraryRepository(root: fixture.library)
+        let store = LibraryStore(repository: repo)
+        await store.importFiles([fixture.recording, fixture.recording])
+        let first = try XCTUnwrap(store.tracks.first)
+        let second = try XCTUnwrap(store.tracks.last)
+        XCTAssertNotEqual(first.id, second.id)
+        try await store.favoriteAll([first.id, second.id])
+        try await store.saveNewPlaylist(name: "Wave Saved", trackIDs: [first.id, second.id, first.id])
+        try await store.setExcluded(first.id, excluded: true)
+        store.recordHeard(first.id)
+        try await store.setWaveLearning(false)
+        store.recordHeard(second.id)
+        await store.flushPendingWrites()
+        let bytes = Int64(try Data(contentsOf: fixture.recording).count)
+        let size = await store.managedStorageSize()
+        XCTAssertEqual(size.bytes, bytes * 2)
+        XCTAssertEqual(size.unavailable, 0)
+        let media = try await store.mediaURL(for: second)
+        try FileManager.default.removeItem(at: media)
+        let missing = await store.managedStorageSize()
+        XCTAssertEqual(missing.bytes, bytes)
+        XCTAssertEqual(missing.unavailable, 1)
+        let reopened = LibraryStore(repository: repo)
+        await reopened.load()
+        XCTAssertTrue(reopened.tracks.allSatisfy(\.isFavorite))
+        XCTAssertEqual(reopened.playlists.first?.trackIDs, [first.id, second.id])
+        XCTAssertTrue(reopened.wave.excluded.contains(first.id))
+        XCTAssertEqual(reopened.wave.records[first.id]?.qualifiedPlays, 1)
+        XCTAssertNil(reopened.wave.records[second.id])
+        XCTAssertFalse(reopened.wave.learnsFromListening)
+        try await reopened.clearWaveHistory()
+        XCTAssertTrue(reopened.wave.records.isEmpty)
+        XCTAssertTrue(reopened.wave.excluded.contains(first.id))
+        XCTAssertTrue(reopened.tracks.allSatisfy(\.isFavorite))
+    }
+
 }

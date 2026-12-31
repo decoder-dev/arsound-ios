@@ -289,4 +289,44 @@ final class ArsoundUITests: XCTestCase {
         XCTAssertTrue(expect(relaunched.buttons["wave.play"], "restored recommendation").isEnabled)
     }
 
+    @MainActor
+    func testWaveBatchActionsAndStorage() throws {
+        let run = UUID(), name = "My Wave"
+        let app = launch(runID: run, seed: true)
+        tap(app.tabBars.buttons["My Wave"], "My Wave tab")
+        tap(app.buttons["wave.favoriteAll"], "favorite the wave")
+        tap(app.buttons["Add to Favorites"], "confirm favorites")
+        let row = expect(buttons(app, prefix: "track.play.").firstMatch, "wave track")
+        wait(row, NSPredicate(format: "value CONTAINS %@", "Favorite"), "Track must become a favorite")
+        tap(app.buttons["wave.savePlaylist"], "save the wave")
+        let field = expect(app.textFields.firstMatch, "playlist name")
+        XCTAssertEqual(field.value as? String, name)
+        tap(app.buttons["Save"], "save named wave")
+        tap(app.buttons["OK"], "confirm saved notification")
+        tap(app.tabBars.buttons["Playlists"], "open playlists")
+        let list = expect(buttons(app, prefix: "playlists.open.").firstMatch, "saved wave playlist")
+        XCTAssertTrue(list.label.contains(name))
+        tap(list, "open saved wave")
+        expect(buttons(app, prefix: "track.play.").firstMatch, "saved wave member")
+        tap(app.tabBars.buttons["Settings"], "storage settings")
+        expect(app.staticTexts["Imported File Storage"], "managed local file usage")
+        capture("13-storage-settings", app)
+    }
+
+    @MainActor
+    func testWaveAtLargestTextSize() throws {
+        let app = launch(seed: true, size: .accessibilityExtraExtraExtraLarge, appearance: "dark")
+        tap(app.tabBars.buttons["My Wave"], "accessible My Wave tab")
+        let play = expect(app.buttons["wave.play"], "accessible wave play action")
+        reveal(play, in: app)
+        let tabs = app.tabBars.firstMatch
+        for _ in 0..<4 {
+            if play.frame.maxY <= tabs.frame.minY { break }
+            app.swipeUp()
+        }
+        XCTAssertLessThanOrEqual(play.frame.maxY, tabs.frame.minY)
+        capture("14-dark-wave-AX5", app)
+        try audit(app)
+    }
+
 }

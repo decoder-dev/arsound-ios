@@ -269,6 +269,7 @@ struct SearchView: View {
 struct WaveView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var player: PlaybackController
+    @Environment(\.dynamicTypeSize) private var waveTextSize
     @State private var showsPlaylistName = false
     @State private var showsFavoriteConfirmation = false
     @State private var playlistName = ""
@@ -288,26 +289,28 @@ struct WaveView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
-                    Image(systemName: "waveform")
-                        .font(.largeTitle).foregroundStyle(Color("AccentColor"))
-                        .accessibilityHidden(true)
-                    Text("Music for You").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    if !waveTextSize.isAccessibilitySize {
+                        Image(systemName: "waveform")
+                            .font(.largeTitle).foregroundStyle(Color("AccentColor"))
+                            .accessibilityHidden(true)
+                    }
+                    Text("Music for You").font(.title2.bold()).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     Text("A personal mix from your imported music, based on favorites and listening.")
-                        .font(.body).foregroundStyle(.secondary)
+                        .font(.body).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                     if player.isWaveQueue && player.currentTrack != nil {
                         Button {
                             player.toggle()
                         } label: {
-                            if player.wantsPlayback { Label("Pause Wave", systemImage: "pause.fill") }
-                            else { Label("Resume Wave", systemImage: "play.fill") }
+                            waveActionLabel(player.wantsPlayback ? "Pause Wave" : "Resume Wave",
+                                            symbol: player.wantsPlayback ? "pause.fill" : "play.fill")
                         }
-                        .arsoundPrimaryAction()
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("wave.toggle")
                     } else {
                         Button { player.startWave() } label: {
-                            Label("Play My Wave", systemImage: "play.fill")
+                            waveActionLabel("Play My Wave", symbol: "play.fill", enabled: !recommendations.isEmpty)
                         }
-                        .arsoundPrimaryAction()
+                        .buttonStyle(.plain)
                         .disabled(recommendations.isEmpty)
                         .accessibilityIdentifier("wave.play")
                     }
@@ -325,13 +328,19 @@ struct WaveView: View {
                         capturedIDs = displayedIDs
                         playlistName = String(localized: "My Wave")
                         showsPlaylistName = true
-                    } label: { Label("Save Wave as Playlist", systemImage: "plus.rectangle.on.rectangle") }
+                    } label: {
+                        if waveTextSize.isAccessibilitySize { Text("Save Wave as Playlist").fixedSize(horizontal: false, vertical: true) }
+                        else { Label("Save Wave as Playlist", systemImage: "plus.rectangle.on.rectangle") }
+                    }
                         .disabled(isSavingWave)
                         .accessibilityIdentifier("wave.savePlaylist")
                     Button {
                         capturedIDs = displayedIDs
                         showsFavoriteConfirmation = true
-                    } label: { Label("Favorite All Tracks", systemImage: "heart") }
+                    } label: {
+                        if waveTextSize.isAccessibilitySize { Text("Favorite All Tracks").fixedSize(horizontal: false, vertical: true) }
+                        else { Label("Favorite All Tracks", systemImage: "heart") }
+                    }
                         .disabled(isSavingWave)
                         .accessibilityIdentifier("wave.favoriteAll")
                 }
@@ -395,6 +404,22 @@ struct WaveView: View {
             }
         }
     }
+    private func waveActionLabel(_ title: LocalizedStringKey, symbol: String, enabled: Bool = true) -> some View {
+        Group {
+            if waveTextSize.isAccessibilitySize { Text(title) }
+            else { Label(title, systemImage: symbol) }
+        }
+        .font(.body.weight(.semibold))
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(enabled ? Color.white : Color.secondary)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 12)
+        .frame(minHeight: 44)
+        .background(enabled ? Color("ActionFill") : Color(uiColor: .tertiarySystemFill), in: Capsule())
+        .contentShape(Capsule())
+    }
+
 }
 
 @MainActor

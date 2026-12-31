@@ -118,7 +118,7 @@ public struct ListeningMeter: Sendable {
     public mutating func takeQualification(duration: Double, ended: Bool = false) -> Bool {
         guard !qualified else { return false }
         let shortComplete = ended && duration.isFinite && duration > 0 && duration < 45
-            && seconds >= min(duration * 0.9, max(0.1, duration - 1))
+            && seconds >= max(duration * 0.85, duration - 1)
         guard seconds >= 45 || shortComplete else { return false }
         qualified = true
         return true

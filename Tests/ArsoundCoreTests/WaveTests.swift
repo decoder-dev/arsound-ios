@@ -69,6 +69,10 @@ final class WaveTests: XCTestCase {
         seek.observe(position: 0, at: now, playing: true)
         seek.observe(position: 5, at: now.addingTimeInterval(0.1), playing: true)
         XCTAssertFalse(seek.takeQualification(duration: 5, ended: true))
+        var veryShort = ListeningMeter()
+        veryShort.observe(position: 0, at: now, playing: true)
+        veryShort.observe(position: 0.1, at: now.addingTimeInterval(0.1), playing: true)
+        XCTAssertFalse(veryShort.takeQualification(duration: 0.5, ended: true))
     }
 
     func testOldSnapshotStillDecodesAndWaveRoundTrip() throws {
