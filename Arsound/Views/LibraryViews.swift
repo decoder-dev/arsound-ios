@@ -323,7 +323,7 @@ struct WaveView: View {
                         .disabled(recommendations.isEmpty)
                         .accessibilityIdentifier("wave.play")
                     }
-                    if player.isWaveQueue {
+                    if player.isWaveQueue && !waveTextSize.isAccessibilitySize {
                         Button("Start New Wave") { player.startWave() }
                             .disabled(recommendations.isEmpty)
                             .accessibilityIdentifier("wave.restart")
@@ -331,49 +331,34 @@ struct WaveView: View {
                 }
                 .padding(.vertical, 8)
             }
-            if !displayedIDs.isEmpty {
+            if waveTextSize.isAccessibilitySize {
+                // Keep the main screen usable at AX sizes: the full track list has
+                // its own native navigation destination and batch actions are in a
+                // native menu. Nothing is hidden or rendered underneath the tab bar.
                 Section {
-                    Button {
-                        capturedIDs = displayedIDs
-                        playlistName = String(localized: "My Wave")
-                        showsPlaylistName = true
-                    } label: {
-                        if waveTextSize.isAccessibilitySize { Text("Save Wave as Playlist").fixedSize(horizontal: false, vertical: true) }
-                        else { Label("Save Wave as Playlist", systemImage: "plus.rectangle.on.rectangle") }
-                    }
-                        .disabled(isSavingWave)
-                        .accessibilityIdentifier("wave.savePlaylist")
-                    Button {
-                        capturedIDs = displayedIDs
-                        showsFavoriteConfirmation = true
-                    } label: {
-                        if waveTextSize.isAccessibilitySize { Text("Favorite All Tracks").fixedSize(horizontal: false, vertical: true) }
-                        else { Label("Favorite All Tracks", systemImage: "heart") }
-                    }
-                        .disabled(isSavingWave)
-                        .accessibilityIdentifier("wave.favoriteAll")
-                }
-            }
-            if player.isWaveQueue && !player.queue.entries.isEmpty {
-                Section("Wave Queue") {
-                    ForEach(player.queue.entries) { entry in
-                        if let track = library.track(id: entry.trackID) {
-                            TrackRow(track: track, play: { player.select(entryID: entry.id) })
-                                .accessibilityAddTraits(player.queue.current?.id == entry.id ? .isSelected : [])
-                        }
-                    }
-                }
-            } else if recommendations.isEmpty {
-                Section {
-                    Text("No eligible tracks. Import music or restore excluded tracks in My Wave settings.")
-                        .foregroundStyle(.secondary)
+                    NavigationLink {
+                        List { waveTrackSections }
+                            .navigationTitle("Tracks")
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: { Text("Tracks") }
+                        .accessibilityIdentifier("wave.tracks")
                 }
             } else {
-                Section("Recommended Tracks") {
-                    ForEach(recommendations) { track in
-                        TrackRow(track: track, play: { player.startWave(startingTrack: track.id) })
+                if !displayedIDs.isEmpty {
+                    Section {
+                        Button(action: preparePlaylist) {
+                            Label("Save Wave as Playlist", systemImage: "plus.rectangle.on.rectangle")
+                        }
+                        .disabled(isSavingWave)
+                        .accessibilityIdentifier("wave.savePlaylist")
+                        Button(action: prepareFavorites) {
+                            Label("Favorite All Tracks", systemImage: "heart")
+                        }
+                        .disabled(isSavingWave)
+                        .accessibilityIdentifier("wave.favoriteAll")
                     }
                 }
+                waveTrackSections
             }
         }
         .navigationTitle("My Wave")
@@ -406,6 +391,26 @@ struct WaveView: View {
         } message: { Text("Add the current wave’s tracks to your local favorites.") }
         .alert("Playlist Saved", isPresented: $waveSaved) { Button("OK", role: .cancel) {} }
         .toolbar {
+            if waveTextSize.isAccessibilitySize && (!displayedIDs.isEmpty || player.isWaveQueue) {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        if player.isWaveQueue {
+                            Button("Start New Wave", systemImage: "arrow.clockwise") { player.startWave() }
+                                .disabled(recommendations.isEmpty)
+                        }
+                        if !displayedIDs.isEmpty {
+                            Button("Save Wave as Playlist", systemImage: "plus.rectangle.on.rectangle", action: preparePlaylist)
+                                .disabled(isSavingWave)
+                            Button("Favorite All Tracks", systemImage: "heart", action: prepareFavorites)
+                                .disabled(isSavingWave)
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .accessibilityLabel("Wave Actions")
+                    }
+                    .accessibilityIdentifier("wave.actions")
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 NavigationLink { WaveSettingsView() } label: {
                     Image(systemName: "gearshape").accessibilityLabel("My Wave Settings")
@@ -414,6 +419,41 @@ struct WaveView: View {
             }
         }
     }
+    private func preparePlaylist() {
+        capturedIDs = displayedIDs
+        playlistName = String(localized: "My Wave")
+        showsPlaylistName = true
+    }
+
+    private func prepareFavorites() {
+        capturedIDs = displayedIDs
+        showsFavoriteConfirmation = true
+    }
+
+    @ViewBuilder private var waveTrackSections: some View {
+        if player.isWaveQueue && !player.queue.entries.isEmpty {
+            Section("Wave Queue") {
+                ForEach(player.queue.entries) { entry in
+                    if let track = library.track(id: entry.trackID) {
+                        TrackRow(track: track, play: { player.select(entryID: entry.id) })
+                            .accessibilityAddTraits(player.queue.current?.id == entry.id ? .isSelected : [])
+                    }
+                }
+            }
+        } else if recommendations.isEmpty {
+            Section {
+                Text("No eligible tracks. Import music or restore excluded tracks in My Wave settings.")
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            Section("Recommended Tracks") {
+                ForEach(recommendations) { track in
+                    TrackRow(track: track, play: { player.startWave(startingTrack: track.id) })
+                }
+            }
+        }
+    }
+
     private func waveActionLabel(_ title: LocalizedStringKey, symbol: String, enabled: Bool = true) -> some View {
         Group {
             if waveTextSize.isAccessibilitySize { Text(title) }

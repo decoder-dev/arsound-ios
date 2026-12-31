@@ -325,8 +325,21 @@ final class ArsoundUITests: XCTestCase {
         XCTAssertTrue(play.isHittable)
         XCTAssertGreaterThanOrEqual(play.frame.minY, navigation.frame.maxY - 1)
         XCTAssertLessThanOrEqual(play.frame.maxY, tabs.frame.minY)
+        let actions = expect(app.buttons["wave.actions"], "accessible wave actions menu")
+        let tracks = expect(app.buttons["wave.tracks"], "accessible wave tracks navigation")
+        XCTAssertTrue(actions.isHittable)
+        XCTAssertTrue(tracks.isHittable)
+        XCTAssertLessThanOrEqual(tracks.frame.maxY, tabs.frame.minY)
         capture("14-dark-wave-AX5", app)
         try audit(app)
+        tap(actions, "open wave actions at AX5")
+        expect(app.buttons["Save Wave as Playlist"], "save command remains available")
+        tap(app.buttons["Favorite All Tracks"], "favorite command at AX5")
+        tap(app.buttons["Add to Favorites"], "confirm favorites at AX5")
+        tap(tracks, "open recommended tracks at AX5")
+        let row = expect(buttons(app, prefix: "track.play.").firstMatch, "recommended track at AX5")
+        wait(row, NSPredicate(format: "value CONTAINS %@", "Favorite"), "Favorite applied through AX5 menu")
+        capture("15-dark-wave-tracks-AX5", app)
     }
 
 }
