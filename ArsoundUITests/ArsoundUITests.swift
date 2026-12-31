@@ -318,12 +318,12 @@ final class ArsoundUITests: XCTestCase {
         let app = launch(seed: true, size: .accessibilityExtraExtraExtraLarge, appearance: "dark")
         tap(app.tabBars.buttons["My Wave"], "accessible My Wave tab")
         let play = expect(app.buttons["wave.play"], "accessible wave play action")
-        reveal(play, in: app)
         let tabs = app.tabBars.firstMatch
-        for _ in 0..<4 {
-            if play.frame.maxY <= tabs.frame.minY { break }
-            app.swipeUp()
-        }
+        let navigation = app.navigationBars.firstMatch
+        // The primary action must fit at the initial position, with no paragraph
+        // fading underneath the glass toolbar or controls underneath the tab bar.
+        XCTAssertTrue(play.isHittable)
+        XCTAssertGreaterThanOrEqual(play.frame.minY, navigation.frame.maxY - 1)
         XCTAssertLessThanOrEqual(play.frame.maxY, tabs.frame.minY)
         capture("14-dark-wave-AX5", app)
         try audit(app)

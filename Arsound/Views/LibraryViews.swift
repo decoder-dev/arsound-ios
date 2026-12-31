@@ -294,9 +294,18 @@ struct WaveView: View {
                             .font(.largeTitle).foregroundStyle(Color("AccentColor"))
                             .accessibilityHidden(true)
                     }
-                    Text("Music for You").font(.title2.bold()).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
-                    Text("A personal mix from your imported music, based on favorites and listening.")
-                        .font(.body).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                    // At accessibility sizes the navigation title already identifies the wave.
+                    // Keep the explanatory copy compact so the main action fits without scrolling
+                    // a long paragraph underneath the translucent navigation bar.
+                    if waveTextSize.isAccessibilitySize {
+                        Text("A mix from your library.")
+                            .font(.body).foregroundStyle(Color.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("Music for You").font(.title2.bold()).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                        Text("A personal mix from your imported music, based on favorites and listening.")
+                            .font(.body).foregroundStyle(Color.primary).fixedSize(horizontal: false, vertical: true)
+                    }
                     if player.isWaveQueue && player.currentTrack != nil {
                         Button {
                             player.toggle()
@@ -368,6 +377,7 @@ struct WaveView: View {
             }
         }
         .navigationTitle("My Wave")
+        .navigationBarTitleDisplayMode(waveTextSize.isAccessibilitySize ? .inline : .automatic)
         .alert("Save Wave as Playlist", isPresented: $showsPlaylistName) {
             TextField("Playlist Name", text: $playlistName)
             Button("Save") {
