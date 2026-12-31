@@ -219,6 +219,16 @@ final class ArsoundUITests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyLibraryAtLargestTextSize() throws {
+        let app = launch(size: .accessibilityExtraExtraExtraLarge)
+        let importAction = expect(app.buttons["library.empty.import"], "accessible empty library import action")
+        reveal(importAction, in: app)
+        XCTAssertTrue(importAction.isHittable)
+        capture("08-empty-library-AX5", app)
+        try audit(app)
+    }
+
+    @MainActor
     func testRussianLocalizationUsesNativeTabAndImportLabels() {
         let app = launch(language: "ru")
         let empty = expect(app.buttons["library.empty.import"], "localized import action")

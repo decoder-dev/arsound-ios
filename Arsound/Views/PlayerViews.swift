@@ -92,7 +92,14 @@ struct NowPlayingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }.accessibilityIdentifier("player.close")
+                    Button(action: { dismiss() }) {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.semibold))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("player.close")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     PlayerOutputPicker().frame(width: 44, height: 44)
@@ -178,11 +185,11 @@ struct NowPlayingView: View {
                     playPauseButton
                     Spacer(minLength: 0); nextButton; Spacer(minLength: 0)
                 }
-                HStack {
+                VStack(alignment: .leading, spacing: 4) {
                     shuffleButton
-                    Spacer()
                     repeatButton
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
         } else {
@@ -277,7 +284,7 @@ struct NowPlayingView: View {
     }
 
     private func utilities(_ track: Track) -> some View {
-        let grid = [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 172 : 84), spacing: 8)]
+        let grid = [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 280 : 84), spacing: 8)]
         return LazyVGrid(columns: grid, alignment: .leading, spacing: 2) {
             Button { openSheet = .queue } label: {
                 utilityLabel("Queue", symbol: "list.bullet")
@@ -361,6 +368,7 @@ private struct PlayerTimeline: View {
     let onSeek: (Double) -> Void
     @State private var editing = false
     @State private var draft: Double?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(position: Double, duration: Double, onSeek: @escaping (Double) -> Void) {
         self.position = position
@@ -404,18 +412,40 @@ private struct PlayerTimeline: View {
                 }
             }
             .accessibilityIdentifier("player.seek")
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: PlayerTime.clock(time))
-                    .accessibilityLabel("Elapsed time")
-                    .accessibilityValue(Text(verbatim: PlayerTime.spoken(time)))
-                Spacer()
-                Text(verbatim: length > 0 ? "−" + PlayerTime.clock(length - time) : "–:––")
-                    .accessibilityLabel("Remaining time")
-                    .accessibilityValue(Text(verbatim: PlayerTime.spoken(max(0, length - time))))
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        elapsedClock
+                        remainingClock
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        elapsedClock
+                        Spacer()
+                        remainingClock
+                    }
+                }
             }
             .font(.caption.monospacedDigit())
             .foregroundStyle(Color.primary)
         }
+    }
+
+    // Keep the spoken label equal to the visible text. The hint explains each clock,
+    // without replacing its accessible text with a longer phrase that cannot fit.
+    private var elapsedClock: some View {
+        Text(verbatim: PlayerTime.clock(time))
+            .fixedSize(horizontal: true, vertical: true)
+            .accessibilityHint("Elapsed time")
+            .accessibilityValue(Text(verbatim: PlayerTime.spoken(time)))
+    }
+
+    private var remainingClock: some View {
+        Text(verbatim: length > 0 ? "−" + PlayerTime.clock(length - time) : "–:––")
+            .fixedSize(horizontal: true, vertical: true)
+            .accessibilityHint("Remaining time")
+            .accessibilityValue(Text(verbatim: PlayerTime.spoken(max(0, length - time))))
     }
 }
 

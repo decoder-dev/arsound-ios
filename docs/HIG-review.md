@@ -51,3 +51,19 @@ type is disabled. The Files and queue/relaunch steps now run before their
 audits, and audit issues are logged with the detected node where available.
 
 These corrections are subject to the next exact CI run, not declared green.
+
+## Simulator audit iteration 2
+
+The follow-up exact run again built the Release app, passed all 31 portable
+and 10 native tests, and completed the Files cancellation, queue and paused
+relaunch interactions before auditing. The dark AX5 library now genuinely
+renders dark, Favorites fits and its audit passed. Russian localization,
+playlist creation and search also passed. Two audit cases remained: the
+system empty-state layout constrained Dynamic Type, and the player toolbar
+Close text plus timeline accessibility labels did not fit the tested
+content size. Replaced the empty state with a naturally growing native
+SwiftUI scroll layout, with a large text-first import action, and added
+a dedicated largest-text empty-library UI test. The player uses a labeled
+close icon, exposes each visible clock as its own literal accessibility
+text with a description, and stacks the clocks and secondary controls
+at accessibility sizes. The unfiltered audits are still enabled.

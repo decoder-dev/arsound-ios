@@ -78,21 +78,57 @@ private struct LocalAudioImporter: ViewModifier {
 private struct LibraryEmptyState: View {
     let importing: Bool
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ContentUnavailableView {
-            Label("Your library starts here", systemImage: "music.note.list")
-        } description: {
-            Text("Choose audio from Files to keep a copy in Arsound and listen offline.")
-                .font(.body)
-                .foregroundStyle(Color.primary)
-        } actions: {
-            if importing {
-                ProgressView("Importing audio…")
-            } else {
-                Button(action: action) { Label("Import Audio", systemImage: "square.and.arrow.down") }
-                    .arsoundPrimaryAction().controlSize(.large).accessibilityIdentifier("library.empty.import")
+        // ContentUnavailableView's internal size limits clipped text on AX5.
+        // This layout grows naturally and scrolls, including its action, on small screens.
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 14) {
+                    Image(systemName: "music.note.list")
+                        .font(.system(size: 36, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text("Your library starts here")
+                        .font(.title2.weight(.bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Choose audio from Files to keep a copy in Arsound and listen offline.")
+                        .font(.body)
+                        .foregroundStyle(Color.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if importing {
+                        ProgressView("Importing audio…")
+                    } else {
+                        Button(action: action) {
+                            Group {
+                                if typeSize.isAccessibilitySize {
+                                    Text("Import Audio")
+                                } else {
+                                    Label("Import Audio", systemImage: "square.and.arrow.down")
+                                }
+                            }
+                            .font(.body.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 22)
+                            .padding(.vertical, 12)
+                            .frame(minHeight: 44)
+                            .background(Color("ActionFill"), in: Capsule())
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("library.empty.import")
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 480)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 }
