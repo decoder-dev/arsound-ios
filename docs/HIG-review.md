@@ -81,3 +81,17 @@ confirmation dialog, verifies activating and disabling the timer in a real
 UI journey, removes decorative artwork at AX sizes and verifies that the
 entire import action can scroll above the tab bar. All audit types remain
 enabled. Further exact CI and screenshot review are required.
+
+## Simulator audit iteration 4
+
+The fourth exact build and 47 of 48 tests passed. The new timer journey
+successfully selected 15 minutes, displayed the countdown and stopped it.
+The largest-text import action now completely clears the floating tab bar,
+confirmed by both frame assertion and real screenshot. The lone audit issue
+still identified the Timer text in an 84-point grid cell; replacing Menu
+alone was not enough. This change replaces that four-slot adaptive grid with
+three evenly spaced scalable controls, using icon-over-label at regular
+sizes and a flexible vertical list at large sizes. The visible timer label
+stays constant and receives a contextual hint instead of a different label;
+the active countdown remains visible and announced as the button's value.
+No accessibility audit filters are introduced.

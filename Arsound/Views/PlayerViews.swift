@@ -294,50 +294,63 @@ struct NowPlayingView: View {
     }
 
     private func utilities(_ track: Track) -> some View {
-        let grid = [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 280 : 84), spacing: 8)]
-        return LazyVGrid(columns: grid, alignment: .leading, spacing: 2) {
+        // Exactly three controls, not an adaptive grid that can allocate an empty fourth
+        // narrow cell. Use the full available width and let large type stack the controls.
+        let stacked = typeSize >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        return layout {
             Button { openSheet = .queue } label: {
-                utilityLabel("Queue", symbol: "list.bullet")
+                utilityLabel("Queue", symbol: "list.bullet", stacked: stacked)
             }
             .accessibilityIdentifier("player.queue")
             Button { openSheet = .lyrics(track.id) } label: {
-                utilityLabel("Lyrics", symbol: "text.quote")
+                utilityLabel("Lyrics", symbol: "text.quote", stacked: stacked)
             }
             .accessibilityIdentifier("player.lyrics")
-            // A regular dynamically scaling SwiftUI button opens an Apple action sheet.
-            // Menu's internal static text was flagged by Apple's Dynamic Type audit.
             Button { showSleepTimer = true } label: {
-                if let remaining = player.sleepRemaining {
-                    HStack(spacing: 7) {
-                        Image(systemName: "moon.fill")
-                        Text(verbatim: PlayerTime.clock(remaining)).monospacedDigit()
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-                } else {
-                    utilityLabel("Timer", symbol: "moon")
-                }
+                utilityLabel("Timer", symbol: player.sleepRemaining == nil ? "moon" : "moon.fill",
+                             stacked: stacked, remaining: player.sleepRemaining)
             }
-            .accessibilityLabel("Sleep timer")
+            // Preserve the actual visible label for accessibility, rather than replacing
+            // it with a different label that leaves the text as a separate audit node.
+            .accessibilityHint("Sleep timer")
             .accessibilityValue(player.sleepRemaining.map { Text(verbatim: PlayerTime.spoken($0)) } ?? Text("Off"))
             .accessibilityIdentifier("player.sleep")
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // Never animate the half-second AVPlayer updates. Resizing or track changes should
-        // remain spatially stable, especially when Reduce Motion is enabled.
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
     }
 
-    private func utilityLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .font(.subheadline.weight(.semibold))
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
+    private func utilityLabel(_ title: LocalizedStringKey, symbol: String, stacked: Bool,
+                              remaining: TimeInterval? = nil) -> some View {
+        let layout = stacked
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+            : AnyLayout(VStackLayout(alignment: .center, spacing: 5))
+        return layout {
+            Image(systemName: symbol)
+                .font(.title3)
+                .accessibilityHidden(true)
+            VStack(alignment: stacked ? .leading : .center, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let remaining {
+                    Text(verbatim: PlayerTime.clock(remaining))
+                        .font(.caption.monospacedDigit())
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityHidden(true) // The enclosing button exposes the spoken time.
+                }
+            }
+        }
+        .multilineTextAlignment(stacked ? .leading : .center)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: stacked ? .leading : .center)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
     }
+
 }
 
 private enum PlayerSheet: Identifiable {
