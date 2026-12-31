@@ -209,3 +209,7 @@
 "Choose a file ending in .lrc or .txt." = "Выберите файл с расширением .lrc или .txt.";
 "Use UTF-8 text or a UTF-16 file with a byte-order mark." = "Используйте UTF-8 или UTF-16 с меткой порядка байтов (BOM).";
 "The text file couldn’t be read. Check that it is available in Files and try again." = "Не удалось прочитать текстовый файл. Проверьте, доступен ли он в приложении «Файлы», и попробуйте ещё раз.";
+
+"Elapsed time" = "Прошло времени";
+
+"Remaining time" = "Осталось времени";

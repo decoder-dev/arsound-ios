@@ -24,7 +24,7 @@ See [Apple Human Interface Guidelines](https://developer.apple.com/design/human-
 
 ## Build and test
 
-On macOS with a compatible Xcode and XcodeGen 2.49.1 or later:
+On macOS, open the included `Arsound.xcodeproj` in compatible Xcode. To regenerate it after changing `project.yml`, use XcodeGen 2.49.1 or later:
 ```sh
 xcodegen generate
 open Arsound.xcodeproj

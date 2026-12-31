@@ -84,6 +84,8 @@ private struct LibraryEmptyState: View {
             Label("Your library starts here", systemImage: "music.note.list")
         } description: {
             Text("Choose audio from Files to keep a copy in Arsound and listen offline.")
+                .font(.body)
+                .foregroundStyle(Color.primary)
         } actions: {
             if importing {
                 ProgressView("Importing audio…")
@@ -112,6 +114,7 @@ private struct LibrarySongRows: View {
 
 struct LibraryView: View {
     @EnvironmentObject private var library: LibraryStore
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("library.trackOrder") private var order: LibraryTrackOrder = .recent
     @State private var showImporter = false
 
@@ -125,10 +128,24 @@ struct LibraryView: View {
                 List {
                     Section {
                         NavigationLink { FavoriteTracksView() } label: {
-                            LabeledContent {
-                                Text(library.tracks.lazy.filter(\.isFavorite).count, format: .number).monospacedDigit()
-                            } label: {
-                                Label("Favorites", systemImage: "heart.fill")
+                            Group {
+                                if typeSize.isAccessibilitySize {
+                                    // At AX sizes the label gets the full width; an inline SF Symbol
+                                    // would steal enough space to split even a single short word.
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Favorites").fixedSize(horizontal: false, vertical: true)
+                                        Text(library.tracks.lazy.filter(\.isFavorite).count, format: .number)
+                                            .font(.subheadline.monospacedDigit())
+                                            .foregroundStyle(Color.primary)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                } else {
+                                    LabeledContent {
+                                        Text(library.tracks.lazy.filter(\.isFavorite).count, format: .number).monospacedDigit()
+                                    } label: {
+                                        Label("Favorites", systemImage: "heart.fill")
+                                    }
+                                }
                             }
                             .frame(minHeight: 44)
                         }

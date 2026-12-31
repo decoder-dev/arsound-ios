@@ -406,13 +406,15 @@ private struct PlayerTimeline: View {
             .accessibilityIdentifier("player.seek")
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: PlayerTime.clock(time))
+                    .accessibilityLabel("Elapsed time")
+                    .accessibilityValue(Text(verbatim: PlayerTime.spoken(time)))
                 Spacer()
                 Text(verbatim: length > 0 ? "−" + PlayerTime.clock(length - time) : "–:––")
+                    .accessibilityLabel("Remaining time")
+                    .accessibilityValue(Text(verbatim: PlayerTime.spoken(max(0, length - time))))
             }
             .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-            // VoiceOver reads both endpoints on the adjustable control, not as two stray numbers.
-            .accessibilityHidden(true)
+            .foregroundStyle(Color.primary)
         }
     }
 }

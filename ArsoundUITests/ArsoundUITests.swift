@@ -12,7 +12,7 @@ final class ArsoundUITests: XCTestCase {
 
     @MainActor
     private func launch(runID: UUID = UUID(), reset: Bool = true, seed: Bool = false,
-                        size: UIContentSizeCategory? = nil, language: String = "en") -> XCUIApplication {
+                        size: UIContentSizeCategory? = nil, language: String = "en", appearance: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         var args = ["-ui-testing", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ru" ? "ru_RU" : "en_US"]
@@ -21,6 +21,7 @@ final class ArsoundUITests: XCTestCase {
         if let size { args += ["-UIPreferredContentSizeCategoryName", size.rawValue] }
         app.launchArguments += args
         app.launchEnvironment["ARSOUND_UITEST_RUN_ID"] = runID.uuidString
+        if let appearance { app.launchEnvironment["ARSOUND_UITEST_APPEARANCE"] = appearance }
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: timeout))
         return app
@@ -78,6 +79,19 @@ final class ArsoundUITests: XCTestCase {
         add(attachment)
     }
 
+    /// Keep all Apple audit types enabled. Log precise nodes for diagnostics, while returning
+    /// false for every issue so none is suppressed and the test fails on every reported defect.
+    @MainActor
+    private func audit(_ app: XCUIApplication) throws {
+        let previous = continueAfterFailure
+        continueAfterFailure = true
+        defer { continueAfterFailure = previous }
+        try app.performAccessibilityAudit(for: .all) { issue in
+            print("AX AUDIT \(issue.auditType.rawValue): \(issue.compactDescription); \(issue.detailedDescription); element=\(issue.element?.debugDescription ?? "none")")
+            return false
+        }
+    }
+
     @MainActor
     private func expectMini(_ app: XCUIApplication, transportLabel: String) {
         let open = expect(app.buttons["player.open"], "mini-player")
@@ -92,7 +106,6 @@ final class ArsoundUITests: XCTestCase {
         let importAudio = expect(app.buttons["library.empty.import"], "empty-state import action")
         XCTAssertFalse(app.buttons["player.open"].exists)
         capture("01-empty-library", app)
-        try app.performAccessibilityAudit() // unfiltered: findings fail the test and appear in the xcresult.
         tap(importAudio, "Import Audio")
         // Both styles of Apple's document browser are in use on supported iOS releases. Match
         // only its actual cancellation action, never an arbitrary first navigation button.
@@ -101,6 +114,7 @@ final class ArsoundUITests: XCTestCase {
         expectReadyAfterDismissal(importAudio)
         XCTAssertFalse(app.buttons["notice.details"].exists, "Canceling Files must not post an import error")
         XCTAssertFalse(buttons(app, prefix: "track.play.").firstMatch.exists)
+        try audit(app) // functional Files cancellation is also verified if an audit finds an issue.
     }
 
     @MainActor
@@ -171,7 +185,6 @@ final class ArsoundUITests: XCTestCase {
         tap(transport, "pause playback")
         wait(transport, NSPredicate(format: "label == %@", "Play"), "Full player did not pause")
         capture("04-now-playing-paused", app)
-        try app.performAccessibilityAudit()
         let queue = app.buttons["player.queue"]
         reveal(queue, in: app)
         tap(queue, "open queue")
@@ -190,20 +203,19 @@ final class ArsoundUITests: XCTestCase {
         expectMini(restored, transportLabel: "Pause")
         tap(restored.buttons["player.mini.playPause"], "pause again")
         expectMini(restored, transportLabel: "Play")
+        tap(restored.buttons["player.open"], "reopen paused player for accessibility audit")
+        expect(restored.staticTexts["player.title"], "restored current track title")
+        try audit(restored)
     }
 
     @MainActor
     func testDarkLibraryAtAccessibilityTextSize() throws {
-        let device = XCUIDevice.shared
-        let original = device.appearance
-        defer { device.appearance = original }
-        device.appearance = .dark
-        let app = launch(seed: true, size: .accessibilityExtraExtraExtraLarge)
+        let app = launch(seed: true, size: .accessibilityExtraExtraExtraLarge, appearance: "dark")
         let row = expect(buttons(app, prefix: "track.play.").firstMatch, "track in dark accessible library")
         XCTAssertEqual(row.label, title)
         XCTAssertTrue(row.isHittable)
         capture("06-dark-library-accessibility-size", app)
-        try app.performAccessibilityAudit()
+        try audit(app)
     }
 
     @MainActor

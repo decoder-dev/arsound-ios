@@ -35,3 +35,19 @@ English source literals are the development-language fallback. The [Russian reso
 | Files, permission/error recovery, app backgrounding | On a physical iPhone, cancel the picker (no error); import a user-owned local audio file; try an invalid file (readable notice). Lock/unlock, pause on headphones, handle an interruption, relaunch without auto-playing and verify persistence. Simulator results do not prove this flow on hardware. |
 
 Record device/simulator, OS build, locale, accessibility settings, commit, test run and any unverified steps alongside evidence. [Apple’s accessibility testing guide](https://developer.apple.com/documentation/accessibility/performing-accessibility-testing-for-your-app) distinguishes completing real tasks with assistive technologies from the [automated screen audit](https://developer.apple.com/documentation/accessibility/performing-accessibility-audits-for-your-app). The review also uses Apple’s guidance on [tabs](https://developer.apple.com/design/human-interface-guidelines/tab-bars), [sheets](https://developer.apple.com/design/human-interface-guidelines/sheets), [color](https://developer.apple.com/design/human-interface-guidelines/color) and [typography](https://developer.apple.com/design/human-interface-guidelines/typography).
+
+## Simulator audit iteration 1
+
+The first exact iPhone 17/iOS 26.5 run built the Release app, passed all 31
+portable tests and all 10 native data/playback tests; 3 of 6 UI cases passed.
+Apple's unfiltered audit flagged clipped Favorites at the largest text size,
+the empty-library explanation's contrast, and text detection on the Now
+Playing timeline. The app screenshots confirmed that the initial dark test
+was actually light. This iteration removes the icon from the extra-large
+Favorites layout, gives the explanation a full-contrast body style, exposes
+the elapsed/remaining time to accessibility, and launches the dark test
+through the same isolated appearance preference used by Settings. No audit
+type is disabled. The Files and queue/relaunch steps now run before their
+audits, and audit issues are logged with the detected node where available.
+
+These corrections are subject to the next exact CI run, not declared green.

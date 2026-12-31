@@ -18,8 +18,8 @@ Android-патчей, но написан заново с ориентацией
 
 ## Сборка
 
-На macOS с установленным совместимым Xcode и [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-2.49.1 или новее:
+На macOS откройте готовый `Arsound.xcodeproj` в совместимом Xcode. После изменений
+`project.yml` пересоздайте его с [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1 или новее:
 
 ```sh
 xcodegen generate

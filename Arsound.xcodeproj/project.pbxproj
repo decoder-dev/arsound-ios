@@ -1,0 +1,666 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		00DE5D828A3AA2B5EEAF426D /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = B3F35738222A8BF0B6C03C27 /* Localizable.strings */; };
+		13375DCA11CABF83458574DA /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F39A374D295242C7970358BD /* PrivacyInfo.xcprivacy */; };
+		17A76DDC2F215BB9B2AACB1D /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2A1033C574DC0D9F55A581 /* RootView.swift */; };
+		19D7548F14EAD99E5989D3E7 /* ArsoundApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC49B5922E934FF9FF737D /* ArsoundApp.swift */; };
+		1C6F20BB8707D8DBD1842B5B /* PlaylistViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3345DF67B1E537F97B62C52 /* PlaylistViews.swift */; };
+		1C9D4A876232FAAA6C6DFA5D /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BFC752B4B00D1A98A7C2FE0 /* SettingsView.swift */; };
+		1CF5C8D81B77191AD5810F03 /* LocalImporterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BA3C310A9DCC38D02E99C1D /* LocalImporterTests.swift */; };
+		1DAEB08AFBDA2BA172977CEF /* TrackRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BC8EC506149657AB2CBB054 /* TrackRow.swift */; };
+		25FF71AB6D915F2F52DA36E7 /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34B7F47CF6EEA4B5C0E302E5 /* LibraryViews.swift */; };
+		2BED8C2FEB614C76D3418FAE /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 921A0ADFEC396E7CBC6483B7 /* LibraryStore.swift */; };
+		4A07A6D8CFBE60A50BDEFB5F /* ArsoundUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A24DB1EC72B07F9018DC9663 /* ArsoundUITests.swift */; };
+		4F847037C56D84BAAF9453B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0B2AF19C3419D6C6CF140F97 /* Assets.xcassets */; };
+		6F48180643F9F8ECE53A289F /* LocalImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A639629F8E2709CA7A79CE /* LocalImporter.swift */; };
+		8D9ADCF02C59B591BA239392 /* SystemMediaBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08105B5AABC1F2BB7153D573 /* SystemMediaBridge.swift */; };
+		98AA4B95697BDA5630CD83A6 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31C913E46B67A2F931B3C2B4 /* DesignSystem.swift */; };
+		995A53E6BFF948AF294111A0 /* LyricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81CD230B4224FD52FF8C948C /* LyricsView.swift */; };
+		9C02704DE0031AF5C197F468 /* ArsoundCore in Frameworks */ = {isa = PBXBuildFile; productRef = B8409950AB209D768214CAF3 /* ArsoundCore */; };
+		A1E91683FB2DE0DD9AD6E379 /* PlaybackIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970577C8C396CA208425F219 /* PlaybackIntegrationTests.swift */; };
+		BBB1649E699EB1E5FB86F581 /* PlaybackController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E82E05A39D627CE478047DA7 /* PlaybackController.swift */; };
+		C7AA8DB8891FF364CE6DD306 /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0587E1AD2DDDE03CA7223D1 /* QueueView.swift */; };
+		EE7934A7E94B0C5C815123EA /* PlayerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD930DE38479B1DE6164750 /* PlayerViews.swift */; };
+		EED2DA04C7138776ED352B3C /* ArsoundCore in Frameworks */ = {isa = PBXBuildFile; productRef = BEBA796A7454D7FBAA1D757C /* ArsoundCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B2804FC0B84535DCF23C2916 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83F3E966C947230159FB6BED /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 13BC37CCEC8AD0323A36ACCB;
+			remoteInfo = Arsound;
+		};
+		E64DBC45FFD4C0C8B65BC293 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83F3E966C947230159FB6BED /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 13BC37CCEC8AD0323A36ACCB;
+			remoteInfo = Arsound;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		07E52A2D782AA3517B4A36CC /* ArsoundUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ArsoundUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		08105B5AABC1F2BB7153D573 /* SystemMediaBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemMediaBridge.swift; sourceTree = "<group>"; };
+		0B2AF19C3419D6C6CF140F97 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		0BFC752B4B00D1A98A7C2FE0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		25CE06A165482F5709B436AE /* ArsoundTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ArsoundTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		31C913E46B67A2F931B3C2B4 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		34B7F47CF6EEA4B5C0E302E5 /* LibraryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
+		5BA3C310A9DCC38D02E99C1D /* LocalImporterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalImporterTests.swift; sourceTree = "<group>"; };
+		6A832E10F65D38C65596F6F7 /* Arsound.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Arsound.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6CD930DE38479B1DE6164750 /* PlayerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerViews.swift; sourceTree = "<group>"; };
+		81CD230B4224FD52FF8C948C /* LyricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsView.swift; sourceTree = "<group>"; };
+		84EC49B5922E934FF9FF737D /* ArsoundApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArsoundApp.swift; sourceTree = "<group>"; };
+		8BC8EC506149657AB2CBB054 /* TrackRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackRow.swift; sourceTree = "<group>"; };
+		921A0ADFEC396E7CBC6483B7 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
+		970577C8C396CA208425F219 /* PlaybackIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackIntegrationTests.swift; sourceTree = "<group>"; };
+		A0587E1AD2DDDE03CA7223D1 /* QueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueView.swift; sourceTree = "<group>"; };
+		A24DB1EC72B07F9018DC9663 /* ArsoundUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArsoundUITests.swift; sourceTree = "<group>"; };
+		A3345DF67B1E537F97B62C52 /* PlaylistViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistViews.swift; sourceTree = "<group>"; };
+		B3F35738222A8BF0B6C03C27 /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C69CF0964D40BE49EFAF657E /* arsound-ios */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "arsound-ios"; path = .; sourceTree = SOURCE_ROOT; };
+		D0A639629F8E2709CA7A79CE /* LocalImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalImporter.swift; sourceTree = "<group>"; };
+		E82E05A39D627CE478047DA7 /* PlaybackController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackController.swift; sourceTree = "<group>"; };
+		F39A374D295242C7970358BD /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		FA2A1033C574DC0D9F55A581 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		64BCACFEAA5CEEEE2A16DE33 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EED2DA04C7138776ED352B3C /* ArsoundCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ADDC5924418BB907EF3F5A08 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9C02704DE0031AF5C197F468 /* ArsoundCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		05ADDAC8E0341B1EF44A89B7 /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				921A0ADFEC396E7CBC6483B7 /* LibraryStore.swift */,
+				D0A639629F8E2709CA7A79CE /* LocalImporter.swift */,
+			);
+			path = Library;
+			sourceTree = "<group>";
+		};
+		098653D66A8423C78E09E256 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				0B2AF19C3419D6C6CF140F97 /* Assets.xcassets */,
+				B3F35738222A8BF0B6C03C27 /* Localizable.strings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		18607DA8CDAC08027ADD9DD9 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6A832E10F65D38C65596F6F7 /* Arsound.app */,
+				25CE06A165482F5709B436AE /* ArsoundTests.xctest */,
+				07E52A2D782AA3517B4A36CC /* ArsoundUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AE10DB23E28B0DDD2C55377B /* ArsoundUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A24DB1EC72B07F9018DC9663 /* ArsoundUITests.swift */,
+			);
+			path = ArsoundUITests;
+			sourceTree = "<group>";
+		};
+		D30D02A923AC04483D94B178 = {
+			isa = PBXGroup;
+			children = (
+				EA4994B8A24DB47FD7292144 /* Arsound */,
+				DDE108E7F7B129215B693237 /* ArsoundTests */,
+				AE10DB23E28B0DDD2C55377B /* ArsoundUITests */,
+				DED45549A4D78E2086E10AAE /* Packages */,
+				18607DA8CDAC08027ADD9DD9 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		DDE108E7F7B129215B693237 /* ArsoundTests */ = {
+			isa = PBXGroup;
+			children = (
+				5BA3C310A9DCC38D02E99C1D /* LocalImporterTests.swift */,
+				970577C8C396CA208425F219 /* PlaybackIntegrationTests.swift */,
+			);
+			path = ArsoundTests;
+			sourceTree = "<group>";
+		};
+		DED45549A4D78E2086E10AAE /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				C69CF0964D40BE49EFAF657E /* arsound-ios */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		EA4994B8A24DB47FD7292144 /* Arsound */ = {
+			isa = PBXGroup;
+			children = (
+				84EC49B5922E934FF9FF737D /* ArsoundApp.swift */,
+				F39A374D295242C7970358BD /* PrivacyInfo.xcprivacy */,
+				F4CBA0899219C47AD141ABA6 /* Audio */,
+				05ADDAC8E0341B1EF44A89B7 /* Library */,
+				098653D66A8423C78E09E256 /* Resources */,
+				FCE1E0EED37A52BE7E58FE2D /* Views */,
+			);
+			path = Arsound;
+			sourceTree = "<group>";
+		};
+		F4CBA0899219C47AD141ABA6 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				E82E05A39D627CE478047DA7 /* PlaybackController.swift */,
+				08105B5AABC1F2BB7153D573 /* SystemMediaBridge.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		FCE1E0EED37A52BE7E58FE2D /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				31C913E46B67A2F931B3C2B4 /* DesignSystem.swift */,
+				34B7F47CF6EEA4B5C0E302E5 /* LibraryViews.swift */,
+				81CD230B4224FD52FF8C948C /* LyricsView.swift */,
+				6CD930DE38479B1DE6164750 /* PlayerViews.swift */,
+				A3345DF67B1E537F97B62C52 /* PlaylistViews.swift */,
+				A0587E1AD2DDDE03CA7223D1 /* QueueView.swift */,
+				FA2A1033C574DC0D9F55A581 /* RootView.swift */,
+				0BFC752B4B00D1A98A7C2FE0 /* SettingsView.swift */,
+				8BC8EC506149657AB2CBB054 /* TrackRow.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		13BC37CCEC8AD0323A36ACCB /* Arsound */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 24B80764A4BAF6479A376416 /* Build configuration list for PBXNativeTarget "Arsound" */;
+			buildPhases = (
+				DCAAFE30496AC47177A20539 /* Sources */,
+				B220BDE23D0886DA71D597FE /* Resources */,
+				ADDC5924418BB907EF3F5A08 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Arsound;
+			packageProductDependencies = (
+				B8409950AB209D768214CAF3 /* ArsoundCore */,
+			);
+			productName = Arsound;
+			productReference = 6A832E10F65D38C65596F6F7 /* Arsound.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B592AA5D5D9EEB08E126A890 /* ArsoundUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BC4FF58ADEA1C5C7669BAECA /* Build configuration list for PBXNativeTarget "ArsoundUITests" */;
+			buildPhases = (
+				82D405944778C8F4A38BC5D9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				23D9F7661EB9BEF221A50AF4 /* PBXTargetDependency */,
+			);
+			name = ArsoundUITests;
+			packageProductDependencies = (
+			);
+			productName = ArsoundUITests;
+			productReference = 07E52A2D782AA3517B4A36CC /* ArsoundUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		D4CB9FD61A1B5AC52FFE7EAE /* ArsoundTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 83DB5D9E82343DB58DBFE9C7 /* Build configuration list for PBXNativeTarget "ArsoundTests" */;
+			buildPhases = (
+				36269A1FE71F285240B8A659 /* Sources */,
+				64BCACFEAA5CEEEE2A16DE33 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AD249CAB9C187F05CFE921A8 /* PBXTargetDependency */,
+			);
+			name = ArsoundTests;
+			packageProductDependencies = (
+				BEBA796A7454D7FBAA1D757C /* ArsoundCore */,
+			);
+			productName = ArsoundTests;
+			productReference = 25CE06A165482F5709B436AE /* ArsoundTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		83F3E966C947230159FB6BED /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					B592AA5D5D9EEB08E126A890 = {
+						TestTargetID = 13BC37CCEC8AD0323A36ACCB;
+					};
+				};
+			};
+			buildConfigurationList = 62F4344635312D6A841D3753 /* Build configuration list for PBXProject "Arsound" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				ru,
+			);
+			mainGroup = D30D02A923AC04483D94B178;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F9FC92D6A9DABBD88B2B6AA6 /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 18607DA8CDAC08027ADD9DD9 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				13BC37CCEC8AD0323A36ACCB /* Arsound */,
+				D4CB9FD61A1B5AC52FFE7EAE /* ArsoundTests */,
+				B592AA5D5D9EEB08E126A890 /* ArsoundUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B220BDE23D0886DA71D597FE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4F847037C56D84BAAF9453B1 /* Assets.xcassets in Resources */,
+				00DE5D828A3AA2B5EEAF426D /* Localizable.strings in Resources */,
+				13375DCA11CABF83458574DA /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		36269A1FE71F285240B8A659 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1CF5C8D81B77191AD5810F03 /* LocalImporterTests.swift in Sources */,
+				A1E91683FB2DE0DD9AD6E379 /* PlaybackIntegrationTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		82D405944778C8F4A38BC5D9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4A07A6D8CFBE60A50BDEFB5F /* ArsoundUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DCAAFE30496AC47177A20539 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				19D7548F14EAD99E5989D3E7 /* ArsoundApp.swift in Sources */,
+				98AA4B95697BDA5630CD83A6 /* DesignSystem.swift in Sources */,
+				2BED8C2FEB614C76D3418FAE /* LibraryStore.swift in Sources */,
+				25FF71AB6D915F2F52DA36E7 /* LibraryViews.swift in Sources */,
+				6F48180643F9F8ECE53A289F /* LocalImporter.swift in Sources */,
+				995A53E6BFF948AF294111A0 /* LyricsView.swift in Sources */,
+				BBB1649E699EB1E5FB86F581 /* PlaybackController.swift in Sources */,
+				EE7934A7E94B0C5C815123EA /* PlayerViews.swift in Sources */,
+				1C6F20BB8707D8DBD1842B5B /* PlaylistViews.swift in Sources */,
+				C7AA8DB8891FF364CE6DD306 /* QueueView.swift in Sources */,
+				17A76DDC2F215BB9B2AACB1D /* RootView.swift in Sources */,
+				1C9D4A876232FAAA6C6DFA5D /* SettingsView.swift in Sources */,
+				8D9ADCF02C59B591BA239392 /* SystemMediaBridge.swift in Sources */,
+				1DAEB08AFBDA2BA172977CEF /* TrackRow.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		23D9F7661EB9BEF221A50AF4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 13BC37CCEC8AD0323A36ACCB /* Arsound */;
+			targetProxy = E64DBC45FFD4C0C8B65BC293 /* PBXContainerItemProxy */;
+		};
+		AD249CAB9C187F05CFE921A8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 13BC37CCEC8AD0323A36ACCB /* Arsound */;
+			targetProxy = B2804FC0B84535DCF23C2916 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0472F01313A4606082A54496 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1E10E10E895A427887151E6C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Arsound/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound;
+				PRODUCT_MODULE_NAME = Arsound;
+				PRODUCT_NAME = Arsound;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		39CDDB517177A4033C867D44 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Arsound/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound;
+				PRODUCT_MODULE_NAME = Arsound;
+				PRODUCT_NAME = Arsound;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		43D2160B2B184A9B18773DFF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Arsound.app/Arsound";
+			};
+			name = Debug;
+		};
+		7A21B9C6FFBB936AA0628B12 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Arsound.app/Arsound";
+			};
+			name = Release;
+		};
+		A100F6AB385CE47554785701 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Arsound;
+			};
+			name = Debug;
+		};
+		E2365A7897AF34F75441926B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Arsound;
+			};
+			name = Release;
+		};
+		F49CB6FDC9104F37A6874EA7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		24B80764A4BAF6479A376416 /* Build configuration list for PBXNativeTarget "Arsound" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				39CDDB517177A4033C867D44 /* Debug */,
+				1E10E10E895A427887151E6C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		62F4344635312D6A841D3753 /* Build configuration list for PBXProject "Arsound" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0472F01313A4606082A54496 /* Debug */,
+				F49CB6FDC9104F37A6874EA7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		83DB5D9E82343DB58DBFE9C7 /* Build configuration list for PBXNativeTarget "ArsoundTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				43D2160B2B184A9B18773DFF /* Debug */,
+				7A21B9C6FFBB936AA0628B12 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BC4FF58ADEA1C5C7669BAECA /* Build configuration list for PBXNativeTarget "ArsoundUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A100F6AB385CE47554785701 /* Debug */,
+				E2365A7897AF34F75441926B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F9FC92D6A9DABBD88B2B6AA6 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B8409950AB209D768214CAF3 /* ArsoundCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ArsoundCore;
+		};
+		BEBA796A7454D7FBAA1D757C /* ArsoundCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ArsoundCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 83F3E966C947230159FB6BED /* Project object */;
+}

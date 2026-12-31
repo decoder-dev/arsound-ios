@@ -123,6 +123,7 @@ struct ArsoundLaunchConfiguration {
     private let resetTesting: Bool
     private let seedTesting: Bool
     private let testingSuite: String?
+    private let testingAppearance: String?
     #endif
 
     init(process: ProcessInfo = .processInfo) {
@@ -136,6 +137,8 @@ struct ArsoundLaunchConfiguration {
                 .appendingPathComponent(runID.uuidString, isDirectory: true)
             let suiteName = "Arsound.UITests." + runID.uuidString
             testingSuite = suiteName
+            let requestedAppearance = process.environment["ARSOUND_UITEST_APPEARANCE"]
+            testingAppearance = ["light", "dark"].contains(requestedAppearance ?? "") ? requestedAppearance : nil
             preferences = UserDefaults(suiteName: suiteName) ?? .standard
             resetTesting = args.contains("-reset-ui-testing")
             seedTesting = args.contains("-seed-ui-testing")
@@ -144,6 +147,7 @@ struct ArsoundLaunchConfiguration {
         resetTesting = false
         seedTesting = false
         testingSuite = nil
+        testingAppearance = nil
         #endif
         preferences = .standard
         root = support.appendingPathComponent("Arsound", isDirectory: true)
@@ -156,6 +160,10 @@ struct ArsoundLaunchConfiguration {
                 try FileManager.default.removeItem(at: root)
             }
             preferences.removePersistentDomain(forName: testingSuite)
+        }
+        if testingSuite != nil, let testingAppearance {
+            // Same persisted preference as Settings; only in an isolated Debug UI test suite.
+            preferences.set(testingAppearance, forKey: "appearanceMode")
         }
         #endif
     }
