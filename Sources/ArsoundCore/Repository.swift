@@ -11,12 +11,12 @@ public enum LibraryRepositoryError: Error, Equatable, LocalizedError, Sendable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidRoot: return "The library must be stored in a local directory."
-        case .invalidMediaName: return "The media filename is not a single, safe filename."
-        case .unexpectedFileType: return "The library contains an unexpected file or symbolic link. Nothing was replaced."
-        case .unreadableSnapshot: return "The saved library could not be read. The original file has been preserved."
-        case let .unsupportedVersion(version): return "Library version \(version) is not supported. The original file has been preserved."
-        case .inconsistentSnapshot: return "The library contains inconsistent metadata. Nothing was replaced."
+        case .invalidRoot: return NSLocalizedString("The library must be stored in a local directory.", comment: "Library storage error")
+        case .invalidMediaName: return NSLocalizedString("The media filename is not a single, safe filename.", comment: "Library storage error")
+        case .unexpectedFileType: return NSLocalizedString("The library contains an unexpected file or symbolic link. Nothing was replaced.", comment: "Library storage error")
+        case .unreadableSnapshot: return NSLocalizedString("The saved library could not be read. The original file has been preserved.", comment: "Library storage error")
+        case let .unsupportedVersion(version): return String.localizedStringWithFormat(NSLocalizedString("Library version %lld is not supported. The original file has been preserved.", comment: "Unsupported library schema"), Int64(version))
+        case .inconsistentSnapshot: return NSLocalizedString("The library contains inconsistent metadata. Nothing was replaced.", comment: "Library storage error")
         }
     }
 }

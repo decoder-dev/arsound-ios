@@ -1,0 +1,223 @@
+import Foundation
+import UIKit
+import XCTest
+
+/// These tests use an actual launched application. A new UUID isolates each test's library;
+/// for restoration, keep that UUID but remove *both* the reset and seed flags. The only seed is
+/// a temporary 90 s, all-zero PCM WAV fed through the same importer as Files. No account,
+/// network, preloaded simulator media, photos permission or signed track is required.
+final class ArsoundUITests: XCTestCase {
+    private let title = "Silent Fixture"
+    private let timeout: TimeInterval = 15
+
+    @MainActor
+    private func launch(runID: UUID = UUID(), reset: Bool = true, seed: Bool = false,
+                        size: UIContentSizeCategory? = nil, language: String = "en") -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        var args = ["-ui-testing", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ru" ? "ru_RU" : "en_US"]
+        if reset { args.append("-reset-ui-testing") }
+        if seed { args.append("-seed-ui-testing") }
+        if let size { args += ["-UIPreferredContentSizeCategoryName", size.rawValue] }
+        app.launchArguments += args
+        app.launchEnvironment["ARSOUND_UITEST_RUN_ID"] = runID.uuidString
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: timeout))
+        return app
+    }
+
+    @MainActor
+    private func buttons(_ app: XCUIApplication, prefix: String) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
+    }
+
+    @discardableResult
+    @MainActor
+    private func expect(_ control: XCUIElement, _ description: String,
+                        file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        XCTAssertTrue(control.waitForExistence(timeout: timeout), "Missing \(description)", file: file, line: line)
+        return control
+    }
+
+    @MainActor
+    private func wait(_ control: XCUIElement, _ predicate: NSPredicate, _ description: String,
+                      file: StaticString = #filePath, line: UInt = #line) {
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: control)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: timeout), .completed,
+                       description, file: file, line: line)
+    }
+
+    @MainActor
+    private func tap(_ control: XCUIElement, _ description: String,
+                     file: StaticString = #filePath, line: UInt = #line) {
+        expect(control, description, file: file, line: line)
+        wait(control, NSPredicate(format: "hittable == true AND enabled == true"),
+             "\(description) isn't actionable", file: file, line: line)
+        control.tap()
+    }
+
+    /// In compact heights Now Playing scrolls; never tap a guessed screen coordinate. Children
+    /// of its non-lazy content can exist before they're visible/hittable at large text sizes.
+    @MainActor
+    private func reveal(_ control: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 {
+            if control.exists && control.isHittable { return }
+            let scroll = app.scrollViews.firstMatch
+            guard scroll.exists else { break }
+            scroll.swipeUp()
+        }
+        XCTAssertTrue(control.isHittable, "Cannot reach \(control.identifier) by scrolling")
+    }
+
+    /// Attach live simulator output to the xcresult, not a mockup or a golden screenshot.
+    @MainActor
+    private func capture(_ name: String, _ app: XCUIApplication) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    private func expectMini(_ app: XCUIApplication, transportLabel: String) {
+        let open = expect(app.buttons["player.open"], "mini-player")
+        XCTAssertTrue((open.value as? String)?.contains(title) == true, "Wrong mini-player track: \(String(describing: open.value))")
+        let transport = expect(app.buttons["player.mini.playPause"], "mini-player transport")
+        wait(transport, NSPredicate(format: "label == %@", transportLabel), "Wrong mini-player transport state")
+    }
+
+    @MainActor
+    func testEmptyLibraryOpensRealFilesPickerAndCancelPreservesEmptyState() throws {
+        let app = launch()
+        let importAudio = expect(app.buttons["library.empty.import"], "empty-state import action")
+        XCTAssertFalse(app.buttons["player.open"].exists)
+        capture("01-empty-library", app)
+        try app.performAccessibilityAudit() // unfiltered: findings fail the test and appear in the xcresult.
+        tap(importAudio, "Import Audio")
+        // Both styles of Apple's document browser are in use on supported iOS releases. Match
+        // only its actual cancellation action, never an arbitrary first navigation button.
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+        tap(cancel, "Cancel in Files")
+        expectReadyAfterDismissal(importAudio)
+        XCTAssertFalse(app.buttons["notice.details"].exists, "Canceling Files must not post an import error")
+        XCTAssertFalse(buttons(app, prefix: "track.play.").firstMatch.exists)
+    }
+
+    @MainActor
+    private func expectReadyAfterDismissal(_ element: XCUIElement) {
+        wait(element, NSPredicate(format: "exists == true AND hittable == true"), "App screen did not return after dismissal")
+    }
+
+    @MainActor
+    func testSearchMissThenCaseInsensitiveTitleMatch() {
+        let app = launch(seed: true)
+        expect(buttons(app, prefix: "track.play.").firstMatch, "imported fixture")
+        tap(app.tabBars.buttons["Search"], "Search tab")
+        let search = expect(app.searchFields.firstMatch, "search field")
+        tap(search, "enter query")
+        let miss = "absent"
+        search.typeText(miss)
+        let row = buttons(app, prefix: "track.play.").firstMatch
+        wait(row, NSPredicate(format: "exists == false"), "No track should match the unknown word")
+        XCTAssertFalse(app.buttons["notice.details"].exists)
+        // Public keyboard events, independent of the localized Clear icon's label/placement.
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: miss.count))
+        search.typeText("fIXtUrE")
+        expect(row, "matching result")
+        XCTAssertEqual(row.label, title)
+        capture("02-search-result", app)
+    }
+
+    @MainActor
+    func testCreatePlaylistPickTrackAndPersistMembership() {
+        let run = UUID(), name = "Evening List"
+        let app = launch(runID: run, seed: true)
+        expect(buttons(app, prefix: "track.play.").firstMatch, "fixture")
+        tap(app.tabBars.buttons["Playlists"], "Playlists tab")
+        tap(app.buttons["playlists.new"], "New Playlist")
+        let field = expect(app.textFields["playlist.name"], "playlist name field")
+        tap(field, "playlist name")
+        field.typeText(name)
+        tap(app.buttons["playlist.save"], "Save playlist")
+        let playlist = expect(buttons(app, prefix: "playlists.open.").firstMatch, "created playlist row")
+        XCTAssertTrue(playlist.label.contains(name))
+        tap(playlist, "open saved playlist")
+        tap(app.buttons["playlist.addTracks"], "Add Tracks")
+        let confirm = expect(app.buttons["playlist.confirmAdd"], "Add selected tracks")
+        XCTAssertFalse(confirm.isEnabled)
+        tap(buttons(app, prefix: "playlist.select.").firstMatch, "choose imported track")
+        tap(confirm, "confirm selected tracks")
+        let row = expect(buttons(app, prefix: "track.play.").firstMatch, "track inside playlist")
+        XCTAssertEqual(row.label, title)
+        capture("03-playlist-with-track", app)
+        // Presence of the row is published only after the store completes the add operation.
+        app.terminate()
+        let restored = launch(runID: run, reset: false)
+        tap(restored.tabBars.buttons["Playlists"], "restored playlists")
+        tap(buttons(restored, prefix: "playlists.open.").firstMatch, "restored playlist")
+        XCTAssertEqual(expect(buttons(restored, prefix: "track.play.").firstMatch, "restored member").label, title)
+    }
+
+    @MainActor
+    func testMiniPlayerNowPlayingQueueAndRelaunchPaused() throws {
+        let run = UUID()
+        let app = launch(runID: run, seed: true)
+        tap(buttons(app, prefix: "track.play.").firstMatch, "play imported track")
+        expectMini(app, transportLabel: "Pause")
+        tap(app.buttons["player.open"], "open Now Playing")
+        XCTAssertEqual(expect(app.staticTexts["player.title"], "current track title").label, title)
+        let transport = expect(app.buttons["player.playPause"], "full-screen transport")
+        reveal(transport, in: app)
+        tap(transport, "pause playback")
+        wait(transport, NSPredicate(format: "label == %@", "Play"), "Full player did not pause")
+        capture("04-now-playing-paused", app)
+        try app.performAccessibilityAudit()
+        let queue = app.buttons["player.queue"]
+        reveal(queue, in: app)
+        tap(queue, "open queue")
+        let current = expect(buttons(app, prefix: "queue.entry.").firstMatch, "queued fixture occurrence")
+        XCTAssertTrue(current.label.contains(title))
+        XCTAssertTrue(current.isSelected, "The active queue occurrence must be identified for VoiceOver")
+        capture("05-selected-queue-entry", app)
+        tap(app.buttons["queue.close"], "close queue")
+        tap(app.buttons["player.close"], "close Now Playing")
+        expectMini(app, transportLabel: "Play")
+        // No reset/seed on the next launch: opening a *different* or empty library is a failure.
+        app.terminate()
+        let restored = launch(runID: run, reset: false)
+        expectMini(restored, transportLabel: "Play")
+        tap(restored.buttons["player.mini.playPause"], "explicitly resume after restart")
+        expectMini(restored, transportLabel: "Pause")
+        tap(restored.buttons["player.mini.playPause"], "pause again")
+        expectMini(restored, transportLabel: "Play")
+    }
+
+    @MainActor
+    func testDarkLibraryAtAccessibilityTextSize() throws {
+        let device = XCUIDevice.shared
+        let original = device.appearance
+        defer { device.appearance = original }
+        device.appearance = .dark
+        let app = launch(seed: true, size: .accessibilityExtraExtraExtraLarge)
+        let row = expect(buttons(app, prefix: "track.play.").firstMatch, "track in dark accessible library")
+        XCTAssertEqual(row.label, title)
+        XCTAssertTrue(row.isHittable)
+        capture("06-dark-library-accessibility-size", app)
+        try app.performAccessibilityAudit()
+    }
+
+    @MainActor
+    func testRussianLocalizationUsesNativeTabAndImportLabels() {
+        let app = launch(language: "ru")
+        let empty = expect(app.buttons["library.empty.import"], "localized import action")
+        XCTAssertEqual(empty.label, "Импортировать аудио")
+        expect(app.tabBars.buttons["Медиатека"], "localized library tab")
+        expect(app.tabBars.buttons["Плейлисты"], "localized playlists tab")
+        expect(app.tabBars.buttons["Поиск"], "localized search tab")
+        capture("07-russian-empty-library", app)
+    }
+
+    // Passing these tests is not a physical audio, AirPlay/Bluetooth, lock-screen, interruption
+    // or manual VoiceOver certification. Tapping the system picker is tested; third-party Files
+    // providers and selecting an actual iCloud document still need device validation.
+}

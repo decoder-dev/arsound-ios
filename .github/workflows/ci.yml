@@ -1,0 +1,175 @@
+name: Arsound CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arsound-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # A PR run checks its source commit rather than GitHub's synthetic merge ref.
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  portable-core:
+    name: Portable Swift core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      # Official Swift 6.0.3 Jammy multi-arch manifest, pinned for repeatability.
+      image: swift:6.0.3-jammy@sha256:4da2faaaedf5e1d0146d4c5330b43442b22cd54e842c2737049c2e461616c2c8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Run the package tests and require actual passing cases
+        run: |
+          set -euo pipefail
+          test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$SOURCE_SHA"
+          swift --version
+          mkdir -p ci-core-evidence
+          swift test --jobs 4 2>&1 | tee ci-core-evidence/core-tests.log
+          # Swift 6.0 may report zero Swift Testing cases after a nonempty XCTest run.
+          # Count actual completed XCTest cases, not discovered methods or that footer.
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          out = pathlib.Path('ci-core-evidence')
+          cases = re.findall(r"^Test Case '([^']+)' passed \(", (out/'core-tests.log').read_text(), re.M)
+          assert cases, 'No portable XCTest case passed'
+          (out/'summary.json').write_text(json.dumps({'commit':os.environ['SOURCE_SHA'], 'passed':cases}, indent=2)+'\n')
+          print(f'{len(cases)} passing portable XCTest cases')
+          PY
+      - name: Preserve portable test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-tests-${{ env.SOURCE_SHA }}
+          path: ci-core-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  iphone:
+    name: Release build and iPhone simulator tests
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      XCODEGEN_SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Generate the shared Xcode project with pinned XcodeGen
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          xcodebuild -version
+          swift --version
+          mkdir -p "$RUNNER_TEMP/evidence" "$RUNNER_TEMP/xcodegen-tool"
+          printf '%s\n' "$SOURCE_SHA" > "$RUNNER_TEMP/evidence/source-commit.txt"
+          curl --fail --location --retry 3 --silent --show-error \
+            'https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip' -o "$RUNNER_TEMP/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 --check
+          ditto -x -k "$RUNNER_TEMP/xcodegen.zip" "$RUNNER_TEMP/xcodegen-tool"
+          tool=$(python3 -c 'import pathlib,sys; root=pathlib.Path(sys.argv[1]); bins=[p for p in root.rglob("xcodegen") if p.is_file() and p.parent.name=="bin"]; assert len(bins)==1, bins; print(bins[0])' "$RUNNER_TEMP/xcodegen-tool")
+          test -d "$(dirname "$tool")/../share/xcodegen/SettingPresets"
+          test -x "$tool"
+          "$tool" generate --spec project.yml
+          test -f Arsound.xcodeproj/xcshareddata/xcschemes/Arsound.xcscheme
+          # Package only reproducible project/workspace metadata, never xcuserdata.
+          mkdir -p "$RUNNER_TEMP/generated/Arsound.xcodeproj/xcshareddata/xcschemes"
+          cp Arsound.xcodeproj/project.pbxproj "$RUNNER_TEMP/generated/Arsound.xcodeproj/"
+          cp Arsound.xcodeproj/xcshareddata/xcschemes/Arsound.xcscheme \
+            "$RUNNER_TEMP/generated/Arsound.xcodeproj/xcshareddata/xcschemes/"
+          if [[ -f Arsound.xcodeproj/project.xcworkspace/contents.xcworkspacedata ]]; then
+            mkdir -p "$RUNNER_TEMP/generated/Arsound.xcodeproj/project.xcworkspace"
+            cp Arsound.xcodeproj/project.xcworkspace/contents.xcworkspacedata \
+               "$RUNNER_TEMP/generated/Arsound.xcodeproj/project.xcworkspace/"
+          fi
+          ditto -c -k --keepParent "$RUNNER_TEMP/generated/Arsound.xcodeproj" \
+            "$RUNNER_TEMP/evidence/Arsound.xcodeproj.zip"
+          xcodebuild -list -project Arsound.xcodeproj
+      - name: Compile a generic unsigned iOS Release (not an installable IPA)
+        run: |
+          set -euo pipefail
+          xcodebuild -project Arsound.xcodeproj -scheme Arsound -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/ReleaseBuild" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tee "$RUNNER_TEMP/evidence/release-build.log"
+          app="$RUNNER_TEMP/ReleaseBuild/Build/Products/Release-iphoneos/Arsound.app"
+          test -x "$app/Arsound"
+          xcrun lipo "$app/Arsound" -verify_arch arm64
+          test -f "$app/Assets.car"
+          test -f "$app/ru.lproj/Localizable.strings"
+          plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' "$app/Info.plist" | grep -Fx audio
+      - name: Select and boot an installed iPhone
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/evidence/devices.json"
+          udid=$(python3 scripts/choose-simulator.py < "$RUNNER_TEMP/evidence/devices.json")
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+          # -b boots a shut-down device and also waits for any in-progress boot to finish.
+          xcrun simctl bootstatus "$udid" -b
+      - name: Run hosted integration tests and UI journeys serially
+        run: |
+          set -euo pipefail
+          xcodebuild test -project Arsound.xcodeproj -scheme Arsound -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" -destination-timeout 120 \
+            -parallel-testing-enabled NO -derivedDataPath "$RUNNER_TEMP/SimulatorBuild" \
+            -resultBundlePath "$RUNNER_TEMP/evidence/Arsound.xcresult" \
+            | tee "$RUNNER_TEMP/evidence/simulator-tests.log"
+      - name: Extract screenshots, validate both test bundles, preserve results
+        if: always()
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/evidence"
+          result="$evidence/Arsound.xcresult"
+          test -d "$result"
+          # Archive first so diagnostics survive any subsequent parsing or export failure.
+          ditto -c -k --keepParent "$result" "$evidence/Arsound.xcresult.zip"
+          xcrun xcresulttool get test-results summary --path "$result" > "$evidence/test-summary.json"
+          xcrun xcresulttool get test-results tests --path "$result" > "$evidence/test-tree.json"
+          mkdir -p "$evidence/attachments"
+          xcrun xcresulttool export attachments --path "$result" --output-path "$evidence/attachments"
+          python3 - "$evidence" <<'PY'
+          import json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          summary = json.loads((root / 'test-summary.json').read_text())
+          assert summary['passedTests'] > 0 and summary['failedTests'] == 0, summary
+          tree = json.loads((root / 'test-tree.json').read_text())
+          def nodes(item):
+              if isinstance(item, dict):
+                  yield item
+                  for v in item.values(): yield from nodes(v)
+              elif isinstance(item, list):
+                  for v in item: yield from nodes(v)
+          for target in ('ArsoundTests', 'ArsoundUITests'):
+              bundles = [n for n in nodes(tree) if n.get('name') in (target, target+'.xctest')]
+              assert any(str(child.get('nodeType', '')).casefold() == 'test case' and str(child.get('result', '')).casefold() == 'passed' for b in bundles for child in nodes(b)), f'No passing case in {target}'
+          pictures = [p for p in (root/'attachments').rglob('*') if p.suffix.lower() in ('.png','.jpg','.jpeg','.heic')]
+          assert pictures, 'UI tests did not attach any screenshot; inspect the retained result'
+          print(f"{summary['passedTests']} passing native tests; {len(pictures)} screenshot(s)")
+          PY
+      - name: Preserve diagnostics and the complete xcresult for this commit
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-evidence-${{ env.SOURCE_SHA }}
+          path: |
+            ${{ runner.temp }}/evidence/
+            !${{ runner.temp }}/evidence/Arsound.xcresult/
+          if-no-files-found: warn
+          retention-days: 14

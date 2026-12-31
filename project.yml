@@ -1,0 +1,93 @@
+name: Arsound
+options:
+  minimumXcodeGenVersion: 2.49.1
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: '17.0'
+  createIntermediateGroups: true
+packages:
+  ArsoundCore:
+    path: .
+configs:
+  Debug: debug
+  Release: release
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '1,2'
+    SUPPORTS_MACCATALYST: NO
+    IPHONEOS_DEPLOYMENT_TARGET: '17.0'
+targets:
+  Arsound:
+    type: application
+    platform: iOS
+    sources:
+      - path: Arsound
+        excludes:
+          - Info.plist
+          - PrivacyInfo.xcprivacy
+      - path: Arsound/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    dependencies:
+      - package: ArsoundCore
+        product: ArsoundCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.decoder.arsound
+        PRODUCT_MODULE_NAME: Arsound
+        PRODUCT_NAME: Arsound
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Arsound/Info.plist
+        MARKETING_VERSION: '1.0'
+        CURRENT_PROJECT_VERSION: '1'
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+      configs:
+        Debug:
+          ENABLE_TESTABILITY: YES
+  ArsoundTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [ArsoundTests]
+    dependencies:
+      - target: Arsound
+      - package: ArsoundCore
+        product: ArsoundCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.decoder.arsound.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: '$(BUILT_PRODUCTS_DIR)/Arsound.app/Arsound'
+        BUNDLE_LOADER: '$(TEST_HOST)'
+  ArsoundUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ArsoundUITests]
+    dependencies:
+      - target: Arsound
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.decoder.arsound.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Arsound
+schemes:
+  Arsound:
+    build:
+      targets:
+        Arsound: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - name: ArsoundTests
+          parallelizable: false
+        - name: ArsoundUITests
+          parallelizable: false
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

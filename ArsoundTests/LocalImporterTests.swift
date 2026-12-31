@@ -1,0 +1,226 @@
+import ArsoundCore
+import Foundation
+import XCTest
+@testable import Arsound
+
+final class LocalImporterTests: XCTestCase {
+    private struct Fixture {
+        let directory: URL
+        let library: URL
+        let recording: URL
+
+        init() throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            self.directory = directory
+            library = directory.appendingPathComponent("Library", isDirectory: true)
+            recording = directory.appendingPathComponent("A quiet afternoon.wav")
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+            try Self.silence().write(to: recording)
+        }
+
+        func cleanUp() { try? FileManager.default.removeItem(at: directory) }
+
+        /// 250 ms, mono, signed 16-bit PCM. The samples are all zero, not a recording or melody.
+        private static func silence() -> Data {
+            var wav = Data()
+            func tag(_ s: String) { wav.append(contentsOf: s.utf8) }
+            func number<T: FixedWidthInteger>(_ x: T) {
+                var value = x.littleEndian
+                Swift.withUnsafeBytes(of: &value) { wav.append(contentsOf: $0) }
+            }
+            let byteCount: UInt32 = 4_000
+            tag("RIFF"); number(36 + byteCount); tag("WAVE"); tag("fmt "); number(UInt32(16))
+            number(UInt16(1)); number(UInt16(1)); number(UInt32(8_000)); number(UInt32(16_000))
+            number(UInt16(2)); number(UInt16(16)); tag("data"); number(byteCount)
+            wav.append(Data(repeating: 0, count: Int(byteCount)))
+            return wav
+        }
+    }
+
+    @MainActor
+    func testPartialBatchSurvivesRelaunchAndNeverMovesTheSource() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let bad = fixture.directory.appendingPathComponent("Not audio.mp3")
+        try Data("plain text".utf8).write(to: bad)
+        let repo = LibraryRepository(root: fixture.library)
+        let store = LibraryStore(repository: repo)
+        await store.importFiles([bad, fixture.recording])
+        XCTAssertTrue(store.hasLoaded)
+        XCTAssertFalse(store.isImporting)
+        XCTAssertNotNil(store.error)
+        XCTAssertEqual(store.tracks.count, 1)
+        let track = try XCTUnwrap(store.tracks.first)
+        XCTAssertEqual(track.title, "A quiet afternoon")
+        XCTAssertEqual(track.duration, 0.25, accuracy: 0.01)
+        XCTAssertNil(track.artworkFileName)
+        let media = try await store.mediaURL(for: track)
+        XCTAssertNotEqual(media.path, fixture.recording.path)
+        XCTAssertEqual(try Data(contentsOf: fixture.recording), try Data(contentsOf: media))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: repo.mediaDirectory.path), [track.fileName])
+
+        let restored = LibraryStore(repository: LibraryRepository(root: fixture.library))
+        await restored.load()
+        XCTAssertEqual(restored.tracks, [track])
+        await restored.deleteTrack(track.id)
+        XCTAssertTrue(restored.tracks.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.recording.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: media.path))
+    }
+
+    func testSizeLimitAndLocalFilesOnly() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let repo = LibraryRepository(root: fixture.library)
+        let importer = LocalImporter(repository: repo, byteLimit: 256)
+        do {
+            _ = try await importer.importFile(fixture.recording)
+            XCTFail("Size limit must be enforced before publication.")
+        } catch LocalImporter.ImportError.tooLarge(let limit) {
+            XCTAssertEqual(limit, 256)
+        }
+
+        let link = try XCTUnwrap(URL(string: "https://example.invalid/not-a-file.wav"))
+        do {
+            _ = try await importer.importFile(link)
+            XCTFail("Only a local file URL can be imported.")
+        } catch LocalImporter.ImportError.localFileOnly {}
+        try await repo.ensureDirectories()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: repo.mediaDirectory.path), [])
+    }
+
+    @MainActor
+    func testQueuedEditsAndDeletionPreserveOtherChanges() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let repo = LibraryRepository(root: fixture.library)
+        let store = LibraryStore(repository: repo)
+        await store.importFiles([fixture.recording, fixture.recording])
+        XCTAssertEqual(store.tracks.count, 2)
+        guard store.tracks.count == 2 else { return }
+        let a = store.tracks[0], b = store.tracks[1]
+        XCTAssertNotEqual(a.fileName, b.fileName)
+        store.toggleFavorite(a.id)
+        store.createPlaylist(name: "  Quiet  ")
+        await store.flushPendingWrites()
+        let playlistID = try XCTUnwrap(store.playlists.first?.id)
+        store.addTracks([a.id, a.id, b.id], to: playlistID)
+        store.renamePlaylist(id: playlistID, name: "Evening")
+        var queue = PlaybackQueue()
+        queue.setTracks([a.id, a.id, b.id], startingAt: 1)
+        store.savePlayback(queue: queue, position: 0.2)
+        await store.flushPendingWrites()
+        XCTAssertTrue(store.track(id: a.id)?.isFavorite == true)
+        XCTAssertEqual(store.playlists.first?.trackIDs, [a.id, b.id])
+        store.moveTracks(in: playlistID, from: IndexSet(integer: 1), to: 0)
+        await store.flushPendingWrites()
+        XCTAssertEqual(store.playlists.first?.trackIDs, [b.id, a.id])
+
+        await store.deleteTrack(a.id)
+        XCTAssertEqual(store.playlists.first?.name, "Evening")
+        XCTAssertEqual(store.playlists.first?.trackIDs, [b.id])
+        XCTAssertEqual(store.snapshot.queue.entries.map(\.trackID), [b.id])
+        XCTAssertEqual(store.snapshot.position, 0)
+        // A delayed player callback from before deletion must not reintroduce a deleted track.
+        store.savePlayback(queue: queue, position: 0.2)
+        await store.flushPendingWrites()
+        let disk = try await repo.load()
+        XCTAssertEqual(disk, store.snapshot)
+        XCTAssertEqual(disk.queue.current?.trackID, b.id)
+        XCTAssertEqual(disk.position, 0)
+    }
+
+    @MainActor
+    func testCorruptCatalogBlocksCleanupAndEdits() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let repo = LibraryRepository(root: fixture.library)
+        try await repo.ensureDirectories()
+        let copy = try await repo.mediaURL(for: "arsound-" + UUID().uuidString.lowercased() + ".wav")
+        try FileManager.default.copyItem(at: fixture.recording, to: copy)
+        let catalog = fixture.library.appendingPathComponent("library.json")
+        let damaged = Data("invalid catalog".utf8)
+        try damaged.write(to: catalog)
+        let store = LibraryStore(repository: repo)
+        await store.load()
+        XCTAssertFalse(store.hasLoaded)
+        XCTAssertNotNil(store.error)
+        store.createPlaylist(name: "Should not replace data")
+        await store.flushPendingWrites()
+        XCTAssertEqual(try Data(contentsOf: catalog), damaged)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: copy.path))
+    }
+
+    @MainActor
+    func testFailedSaveDoesNotDeleteExistingMediaOrLeaveUncommittedNewCopies() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let repo = LibraryRepository(root: fixture.library)
+        let store = LibraryStore(repository: repo)
+        await store.importFiles([fixture.recording])
+        let first = try XCTUnwrap(store.tracks.first)
+        let catalog = fixture.library.appendingPathComponent("library.json")
+        try Data("interrupted external edit".utf8).write(to: catalog, options: .atomic)
+        await store.deleteTrack(first.id)
+        await store.importFiles([fixture.recording])
+        XCTAssertNotNil(store.error)
+        XCTAssertEqual(store.tracks, [first])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: repo.mediaDirectory.path), [first.fileName])
+    }
+
+    @MainActor
+    func testMissingAndEmptyCatalogNeverPurgesUnidentifiedCopies() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let repo = LibraryRepository(root: fixture.library)
+        let stem = "arsound-" + UUID().uuidString.lowercased()
+        let audio = try await repo.mediaURL(for: stem + ".wav")
+        let art = try await repo.mediaURL(for: stem + "-artwork.jpg")
+        let original = try Data(contentsOf: fixture.recording)
+        let artworkSentinel = Data([0xFF, 0xD8, 0xFF, 0xD9])
+        try original.write(to: audio)
+        try artworkSentinel.write(to: art)
+        let empty = LibraryStore(repository: repo)
+        await empty.load()
+        XCTAssertTrue(empty.hasLoaded)
+        XCTAssertEqual(try Data(contentsOf: audio), original)
+        XCTAssertEqual(try Data(contentsOf: art), artworkSentinel)
+        try await repo.save(LibrarySnapshot())
+        let restored = LibraryStore(repository: repo)
+        await restored.load()
+        XCTAssertTrue(restored.hasLoaded)
+        XCTAssertEqual(try Data(contentsOf: audio), original)
+        XCTAssertEqual(try Data(contentsOf: art), artworkSentinel)
+    }
+
+
+    @MainActor
+    func testTextEditorsAwaitDurableWriteAndSurfaceFailure() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let repo = LibraryRepository(root: fixture.library)
+        let store = LibraryStore(repository: repo)
+        await store.importFiles([fixture.recording])
+        let track = try XCTUnwrap(store.tracks.first)
+        try await store.updateMetadata(trackID: track.id, title: "Test audio", artist: "Fictional artist", album: nil)
+        try await store.updateLyrics(trackID: track.id, lyrics: "[00:00.00] User test text")
+        try await store.saveNewPlaylist(name: "Test list", trackIDs: [track.id])
+        let playlist = try XCTUnwrap(store.playlists.first)
+        try await store.savePlaylistName(id: playlist.id, name: "Renamed list")
+        let committed = try await repo.load()
+        XCTAssertEqual(committed.tracks.first?.title, "Test audio")
+        XCTAssertEqual(committed.tracks.first?.lyrics, "[00:00.00] User test text")
+        XCTAssertEqual(committed.playlists.first?.name, "Renamed list")
+        // The text editor receives a failure instead of dismissing itself and losing the draft.
+        let catalog = fixture.library.appendingPathComponent("library.json")
+        let damaged = Data("corrupt snapshot".utf8)
+        try damaged.write(to: catalog, options: .atomic)
+        do {
+            try await store.updateLyrics(trackID: track.id, lyrics: "Unsaved user draft")
+            XCTFail("The failed durable write must reach the editor")
+        } catch { }
+        XCTAssertEqual(store.tracks.first?.lyrics, "[00:00.00] User test text")
+        XCTAssertEqual(try Data(contentsOf: catalog), damaged)
+    }
+
+}
