@@ -805,7 +805,7 @@ private struct ListenBrainzView: View {
                     Text("The public profile may not have enough listening history.").foregroundStyle(.secondary)
                 }
             } else if !results.isEmpty {
-                Section("Recommended Tracks") {
+                Section {
                     ForEach(results) { track in
                         NavigationLink {
                             CatalogBrowseView(source: .audius, initialQuery: "\(track.artist) \(track.title)")
@@ -819,6 +819,8 @@ private struct ListenBrainzView: View {
                         }
                         .accessibilityIdentifier("listenbrainz.result.\(track.id)")
                     }
+                } header: {
+                    Text("Recommended Tracks")
                 } footer: {
                     Text("Suggestions are from ListenBrainz. Search results may not contain the exact same recording.")
                 }
