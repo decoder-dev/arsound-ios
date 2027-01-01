@@ -46,3 +46,21 @@ Use your own authorized signing setup before installation. Verify `SHA256SUMS.tx
 `source-commit.txt`; the release pipeline publishes only after exact-commit CI succeeds.
 
 **Upgrade:** Crossound keeps the previous bundle identifier, application storage directory and snapshot schema. Install with the same signing identity and bundle identifier to retain data. Re-signing under another identifier/identity or removing the old app may create a new container.
+
+### Extra discovery sources (1.1.3)
+
+In Search → Browse Catalogs and Recommendations, choose **Openverse** to search
+music metadata by title, artist or genre without an account. Results retain the
+creator, source, and reported license; open the Openverse record to verify the
+license. This index is not a full streaming catalog and does not participate in
+exact playlist matching.
+
+**Radio Browser** searches station directory metadata, optionally filtering to
+Russia (the default). Crossound displays only HTTPS origin homepages, not stream
+URLs. Community-provided homepages are not independently verified; confirm the
+domain before opening. Codec/bitrate are directory labels, not measurements.
+**More Music Services** opens official sites for PromoDJ, RealMusic, Zaycev.Net,
+Topot, TerraMusic, MuzArtel and SoundCloud. Their catalog APIs are not connected.
+
+References: [Openverse API](https://docs.openverse.org/api/reference/),
+[Radio Browser API](https://api.radio-browser.info/howto).

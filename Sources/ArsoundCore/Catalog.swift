@@ -109,7 +109,13 @@ public final class URLSessionCatalogHTTPClient: CatalogHTTPClient, @unchecked Se
             }
             return parts.count == 5 && parts[0] == "1" && parts[1] == "user" &&
                 parts[3] == "playlists" && parts[4] == "recommendations" && !parts[2].isEmpty
-        default: return false
+        case "api.openverse.org":
+            return URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath == "/v1/audio/"
+        case "all.api.radio-browser.info":
+            return URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath == "/json/servers"
+        default:
+            return RadioDirectoryCatalog.permitsServer(url.host ?? "") &&
+                URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath == "/json/stations/search"
         }
     }
 

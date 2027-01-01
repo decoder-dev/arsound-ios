@@ -201,9 +201,9 @@ jobs:
 
   # Only the explicit release marker on main authorizes publication. Both exact
   # commit test jobs must be green; routine pushes can never create a release.
-  publish-v112:
-    name: Publish reviewed Crossound v1.1.2
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Crossound v1.1.2'
+  publish-v113:
+    name: Publish reviewed Crossound v1.1.3
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Crossound v1.1.3'
     needs: [portable-core, iphone]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -212,7 +212,7 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: v1.1.2
+      RELEASE_TAG: v1.1.3
     steps:
       - name: Download and verify the exact tested IPA
         run: |
@@ -231,8 +231,8 @@ jobs:
               assert "Payload/Arsound.app/Arsound" in files
               info = plistlib.loads(z.read("Payload/Arsound.app/Info.plist"))
               assert info["CFBundleIdentifier"] == "dev.decoder.arsound"
-              assert info["CFBundleShortVersionString"] == "1.1.2"
-              assert info["CFBundleVersion"] == "4"
+              assert info["CFBundleShortVersionString"] == "1.1.3"
+              assert info["CFBundleVersion"] == "5"
               assert info["CFBundleDisplayName"] == "Crossound"
           PY
       - name: Publish once, never overwrite a release
@@ -247,14 +247,14 @@ jobs:
             exit 1
           fi
           cat > notes.md <<'NOTES'
-          Crossound by decoder-dev: clearer online search and provider setup.
-          Search and Settings now open one Music Providers screen. Verify your
-          own Jamendo Client ID with a read-only request; it is saved only in the
-          device Keychain. No Client Secret, developer ID or account is bundled.
-          Search Online selects available public catalogs; no similar result
-          offers explicit artist search. Imported public metadata and local
-          audio remain separate. Actual Yandex list import remains conditional
-          on a complete publicly returned list; the example was region-blocked.
+          Crossound by decoder-dev: expanded public music discovery.
+          Search → Browse Catalogs and Recommendations now includes Openverse
+          music metadata with license and creator attribution, Radio Browser's
+          directory of station websites, and a directory of Russian and other
+          music services. Site links are not catalog API integrations. Openverse
+          and Radio Browser do not require accounts. No audio or streams are fetched.
+          Imported files, public track matches, Jamendo settings, and recommendations
+          remain separate. Verify individual licenses before reuse.
 
           **IPA is unsigned**: sign it using your own authorized Apple signing identity
           or compatible sideloading workflow before installing. This is not an
@@ -268,5 +268,5 @@ jobs:
           printf '\nSource commit: %s\nCI: %s/%s/actions/runs/%s\n' \
             "$SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> notes.md
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
-            --title "Crossound iOS 1.1.2" --notes-file notes.md \
+            --title "Crossound iOS 1.1.3" --notes-file notes.md \
             Crossound-iOS-unsigned.ipa SHA256SUMS.txt source-commit.txt
