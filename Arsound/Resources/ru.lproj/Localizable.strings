@@ -364,3 +364,6 @@
 "These values describe the file’s first audio stream, not the signal reaching your headphones." = "Это параметры первой аудиодорожки файла. Сигнал в наушниках может отличаться.";
 
 "Jamendo Setup" = "Настройка Jamendo";
+
+"Configured" = "Настроено";
+"Edit Client ID" = "Изменить Client ID";

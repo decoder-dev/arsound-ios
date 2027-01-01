@@ -285,6 +285,7 @@ struct WaveView: View {
     @State private var isSavingWave = false
     @State private var waveSaved = false
     @State private var showsWaveTracks = false
+    @State private var showsWaveSettings = false
 
     private var recommendations: [Track] {
         let wave = library.wave
@@ -374,6 +375,7 @@ struct WaveView: View {
                 .navigationTitle("Tracks")
                 .navigationBarTitleDisplayMode(.inline)
         }
+        .navigationDestination(isPresented: $showsWaveSettings) { WaveSettingsView() }
         .alert("Save Wave as Playlist", isPresented: $showsPlaylistName) {
             TextField("Playlist Name", text: $playlistName)
             Button("Save") {
@@ -423,7 +425,7 @@ struct WaveView: View {
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                NavigationLink { WaveSettingsView() } label: {
+                Button { showsWaveSettings = true } label: {
                     Image(systemName: "gearshape").accessibilityLabel("My Wave Settings")
                 }
                 .accessibilityIdentifier("wave.settings")
@@ -727,6 +729,7 @@ struct CatalogBrowseView: View {
     @State private var usedFallback = false
     @State private var partialFailure = false
     @State private var showingSimilar = false
+    @State private var editingClientID = false
     @State private var tracks: [CatalogTrack] = []
     @State private var loading = false
     @State private var completed = false
@@ -847,15 +850,34 @@ struct CatalogBrowseView: View {
             }
         }
         .navigationTitle(source.map { Text(verbatim: $0.name) } ?? Text("Automatic"))
+        .onChange(of: focused) { _, field in
+            if field != .client { editingClientID = false }
+        }
         .onDisappear { stop(); tracks = []; completed = false }
     }
 
     @ViewBuilder private var jamendoSetup: some View {
         Section {
-            SecureField("Developer Client ID", text: $clientID)
-                .autocorrectionDisabled().textInputAutocapitalization(.never)
-                .focused($focused, equals: .client)
-                .accessibilityIdentifier("catalog.clientID")
+            // This developer identifier is not an account password. Do not trigger
+            // iOS Password AutoFill/save proposals for an in-memory client ID.
+            if clientID.isEmpty || editingClientID || focused == .client {
+                TextField("Developer Client ID", text: $clientID)
+                    .keyboardType(.asciiCapable)
+                    .textContentType(nil)
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .focused($focused, equals: .client)
+                    .submitLabel(.done)
+                    .onSubmit { focused = nil; editingClientID = false }
+                    .accessibilityIdentifier("catalog.clientID")
+            } else {
+                LabeledContent("Developer Client ID", value: String(localized: "Configured"))
+                    .accessibilityIdentifier("catalog.clientConfigured")
+                Button("Edit Client ID") {
+                    editingClientID = true
+                    focused = .client
+                }
+                .accessibilityIdentifier("catalog.editClientID")
+            }
             Link("Get a Jamendo Client ID", destination: URL(string: "https://devportal.jamendo.com/")!)
         } header: {
             Text("Jamendo Setup")

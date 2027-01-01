@@ -109,9 +109,21 @@ final class LocalImporterTests: XCTestCase {
         XCTAssertEqual(store.yandexReferences.first?.tracks, source.tracks) // keeps the unmatched title
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: repo.mediaDirectory.path), files)
 
+        let liked = try YandexPlaylistImport.makeReference(title: "Liked",
+            urlText: "https://music.yandex.ru/playlists/lk.11111111-2222-4333-8444-555555555555",
+            trackText: "Маркер — Тихий тест")
+        try await store.saveYandexReference(liked)
+        XCTAssertFalse(store.wave.includesImportedLikes)
+        try await store.setImportedLikesLearning(true)
+        XCTAssertTrue(store.wave.includesImportedLikes)
+        XCTAssertEqual(store.wave.likedSeeds(from: store.yandexReferences), liked.tracks)
+        XCTAssertFalse(try XCTUnwrap(store.tracks.first).isFavorite)
+        try await store.removeYandexReference(id: liked.id)
+
         let restored = LibraryStore(repository: LibraryRepository(root: fixture.library))
         await restored.load()
         XCTAssertEqual(restored.snapshot, store.snapshot)
+        XCTAssertTrue(restored.wave.includesImportedLikes)
         try await restored.removeYandexReference(id: bookmark.id)
         XCTAssertTrue(restored.yandexReferences.isEmpty)
         XCTAssertEqual(restored.playlists.first?.trackIDs, [local.id])

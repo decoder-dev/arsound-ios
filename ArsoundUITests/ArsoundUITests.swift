@@ -379,7 +379,7 @@ final class ArsoundUITests: XCTestCase {
         tap(app.buttons["discovery.jamendo"], "Jamendo source")
         let trending = expect(app.buttons["catalog.trending"], "weekly chart")
         XCTAssertFalse(trending.isEnabled)
-        let client = expect(app.secureTextFields["catalog.clientID"], "developer client ID")
+        let client = expect(app.textFields["catalog.clientID"], "developer client ID")
         tap(client, "enter synthetic client ID")
         client.typeText("fixture")
         tap(trending, "request weekly chart")
@@ -419,7 +419,7 @@ final class ArsoundUITests: XCTestCase {
         tap(app.tabBars.buttons["Search"], "Search tab")
         tap(app.buttons["search.online"], "online discovery")
         tap(app.buttons["discovery.auto"], "automatic catalog")
-        let client = expect(app.secureTextFields["catalog.clientID"], "optional Jamendo ID")
+        let client = expect(app.textFields["catalog.clientID"], "optional Jamendo ID")
         tap(client, "configure synthetic Jamendo ID")
         client.typeText("fixture")
         let field = expect(app.textFields["catalog.query"], "automatic query")
@@ -501,11 +501,31 @@ final class ArsoundUITests: XCTestCase {
         XCTAssertEqual(buttons(restored, prefix: "track.play.").firstMatch.label, title)
         tap(restored.tabBars.buttons["My Wave"], "wave tab")
         tap(restored.buttons["wave.settings"], "wave settings")
+        expect(restored.navigationBars["My Wave Settings"], "settings destination")
         let likes = expect(restored.switches["wave.yandexLikes"], "opt-in imported likes preference")
+        wait(likes, NSPredicate(format: "hittable == true AND enabled == true"), "likes switch is on-screen")
         XCTAssertEqual(likes.value as? String, "0")
-        likes.tap()
+        // SwiftUI exposes a whole settings row and its nested native UISwitch. Use
+        // the actual native knob when exported, not the row label or stale transition.
+        let rowFrame = likes.frame
+        let actualSwitch = restored.switches.allElementsBoundByIndex.first {
+            $0.isHittable && $0.frame.width < 100 && rowFrame.contains($0.frame)
+        }
+        if let actualSwitch {
+            actualSwitch.tap()
+        } else {
+            // The accessibility element is the entire row; its trailing control
+            // occupies the rightmost 64 points (as opposed to the label at left).
+            likes.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        }
         wait(likes, NSPredicate(format: "value == %@", "1"), "imported likes actively enabled")
         capture("24-wave-liked-preference", restored)
+        restored.terminate()
+        let final = launch(runID: run, reset: false)
+        tap(final.tabBars.buttons["My Wave"], "wave after preference relaunch")
+        tap(final.buttons["wave.settings"], "settings after preference relaunch")
+        let saved = expect(final.switches["wave.yandexLikes"], "restored preference")
+        XCTAssertEqual(saved.value as? String, "1")
     }
 
 }
