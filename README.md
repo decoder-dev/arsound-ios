@@ -1,12 +1,12 @@
-# Arsound iOS
+# Crossound iOS
 
-Independent native music player for your iPhone and iPad, inspired by [Allvoid/arsound](https://github.com/Allvoid/arsound). SwiftUI, AVFoundation, system navigation and accessibility, iOS 17 and later.
+**Developed by [decoder-dev](https://github.com/decoder-dev)**. Crossound (formerly Arsound iOS) is an independent native music player for your iPhone and iPad, inspired by [Allvoid/arsound](https://github.com/Allvoid/arsound). SwiftUI, AVFoundation, system navigation and accessibility, iOS 17 and later.
 
 [Русский](README.ru.md) · [Implementation plan and acceptance gates](PLAN.md) · [HIG checklist](docs/HIG.md) · [Privacy](docs/PRIVACY.md) · [Audio quality](docs/AUDIO_QUALITY.md).
 
-**Development is in progress until the exact simulator and device-build checks pass.**
+[Releases](https://github.com/decoder-dev/arsound-ios/releases). Each release is published only after exact-commit automated and simulator checks.
 
-Arsound iOS is a new implementation, not a port of SoundCloud's proprietary app or ReVanced Android patches. It plays audio you import from Files. It does not retrieve recordings from online services, alter ads, use private APIs, or claim affiliation or certification. Optional online discovery requests public metadata only and opens the original provider on an explicit tap. Public SoundCloud bookmarks, if used, open the original site on an explicit tap.
+Crossound is a new implementation, not a port of SoundCloud's proprietary app or ReVanced Android patches. It plays audio you import from Files. It does not retrieve recordings from online services, alter ads, use private APIs, or claim affiliation or certification. Optional online discovery requests public metadata. The provider-hosted listening sheet opens only after an explicit user action; Audius uses its official individual-track player, Jamendo uses its official page. Crossound does not retrieve recordings or act as a proxy. Public SoundCloud bookmarks, if used, open the original site on an explicit tap.
 
 Source: GPL-3.0-only (see [LICENSE](LICENSE)). Upstream inspiration: Allvoid's Arsound, GPLv3; ReVanced is credited in the upstream project. No upstream Android code, logos, commercial artwork or recordings are bundled.
 
@@ -19,8 +19,8 @@ See [Apple Human Interface Guidelines](https://developer.apple.com/design/human-
   exclusion/restore, local history and learning controls; save the wave to a playlist or favorites.
 - Managed local storage size (missing files reported separately); inspect the actual local audio format in Edit Track Info.
 - Wave can opt in to pasted Yandex Liked playlist metadata, matching local tracks and artist/album similarity; no automatic changes to favorites.
-- Yandex public link reference import with optional pasted track names, confirmed exact local matches, unmatched/ambiguous preview and official page link. No remote playlist audio or private Yandex API.
-- Online Discovery in Search: Automatic source selection (configured Jamendo first, then Audius if needed), Audius public search and weekly charts (anonymous), Jamendo metadata and similar tracks with your own registered developer client ID, ListenBrainz public recommendation playlists by username. Results are session-only, attributed and link to provider pages; no audio is downloaded, no local listening history is uploaded. See [provider notes](docs/DISCOVERY.md).
+- Guided Yandex import: public link plus pasted names or a compatible TXT/CSV/TSV/JSON metadata file; match the names to public online catalogs (no locally downloaded tracks required). Review exact/ambiguous/missing/unavailable rows, and explicitly save public provider-page bookmarks. Optional local file matching is separate. A link alone saves a bookmark; no private Yandex API.
+- Online Discovery in Search: Automatic source selection (configured Jamendo first, then Audius if needed), Audius public search and weekly charts (anonymous), Jamendo metadata and similar tracks with your own registered developer client ID, ListenBrainz public recommendation playlists by username. Search results remain session-only; explicitly chosen public links may be saved with the user’s own input names (not provider cache). No audio is downloaded, no local listening history is uploaded. See [provider notes](docs/DISCOVERY.md).
 - A native mini-player, Now Playing sheet, queue editing, system transport, seek, repeat, shuffle,
   sleep timer, paused restoration and playback interruption handling.
 - User-provided plain or timed lyrics (LRC), native appearance preferences, public SoundCloud link
@@ -41,6 +41,8 @@ and simulator testing. To install on actual hardware requires your own signing i
 
 ## Release IPA
 
-The `Arsound-iOS-unsigned.ipa` asset is an unsigned device build, not an App Store distribution.
+The `Crossound-iOS-unsigned.ipa` asset is an unsigned device build, not an App Store distribution.
 Use your own authorized signing setup before installation. Verify `SHA256SUMS.txt` and
 `source-commit.txt`; the release pipeline publishes only after exact-commit CI succeeds.
+
+**Upgrade:** Crossound keeps the previous bundle identifier, application storage directory and snapshot schema. Install with the same signing identity and bundle identifier to retain data. Re-signing under another identifier/identity or removing the old app may create a new container.

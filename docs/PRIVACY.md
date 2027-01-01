@@ -32,8 +32,7 @@ normal audio playback or tests.
 This documentation describes the implemented application code; an App Store privacy
 declaration would need a separate review of the final distribution and dependencies.
 
-Yandex references contain only a user-provided canonical link, name and optional pasted metadata.
-Known share tracking parameters are discarded; no page or private account is fetched. Matching and
-opt-in imported-liked recommendation signals stay on the device. Only explicit search submissions
+Yandex references contain a user-provided canonical link, name and optional imported track names from a selected file or paste. A confirmed provider mapping stores only the input names and user-selected canonical public page links with source attribution, not provider responses, access tokens, stream URLs, remote audio, or provider metadata caches.
+Known share tracking parameters are discarded; no page or private account is fetched. Local matching and opt-in imported-liked recommendation signals stay on the device. Online matching is a separate explicit action, disclosing that artist/title rows will be sent to selected providers; it is cancellable and does not upload the playlist URL or raw file. Only explicit search submissions or matching actions
 send selected text to the configured catalog(s). Automatic source fallback sends the same submitted
 query to another configured provider only when appropriate and never sends another provider’s ID.

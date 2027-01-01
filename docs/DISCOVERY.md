@@ -2,8 +2,9 @@
 
 Online Discovery is an explicit action from Search. There is no automatic broadcast of
 local searches to remote services, no account requirement for the local library, and
-no remote audio embedded, downloaded or played by the app. Public pages open only on
-a user tap; the provider controls availability, authentication, playback and attribution.
+no remote audio stored or proxied by the app. The individual provider-controlled listening screen
+opens only on explicit user action. The service controls availability, authentication, playback
+and attribution. Crossound never obtains audio URLs.
 
 | Source | Available features | Setup |
 | --- | --- | --- |
@@ -13,8 +14,10 @@ a user tap; the provider controls availability, authentication, playback and att
 
 The app intentionally does not retrieve audio, streaming URLs, or gated content. URLSession uses
 ephemeral configuration, no disk cache, cookies or credentials, an HTTPS metadata endpoint
-allowlist, no redirects and bounded timeouts/results. Client IDs are session-only, not embedded
+allowlist, no redirects and bounded timeouts/results. Client IDs are app-session-only, not embedded
 in releases, logged or included in the library. Results never become owned local file entries.
+API results are not cached across sessions. A user-confirmed public page bookmark with the
+user’s own input artist/title is saved deliberately, not as provider result metadata or raw JSON.
 The selected provider receives normal network metadata and submitted query information.
 
 Automated tests use synthetic JSON metadata and the existing silent local playback fixture, not
@@ -41,12 +44,13 @@ returned HTTP 200 on all five without a developer ID (network reachability only,
 username in Russia and Germany. These results do not guarantee access from every carrier, playback or
 future availability. The local player does not depend on these sites.
 
-### Yandex reference import
+### Guided Yandex metadata import and catalog matching
 
-The [official help](https://www.yandex.ru/support/music/ru/library) describes public playlist sharing.
-No public export API was identified. The app validates canonical playlist/album links offline,
-removes approved tracking parameters, and optionally parses a user-provided track list.
-It does not fetch Yandex pages, search a private collection, download media or reproduce
-the remote track list from the link. Match results only create a local playlist after confirmation.
-Explicitly enabled imported liked metadata can personalize the local wave. Missing entries can
-be submitted individually to an online search, never uploaded automatically.
+1. Playlists → Import from Yandex Music. Paste a public playlist or album link, including the modern Liked permalink. Only known tracking parameters are discarded.
+2. Select a compatible UTF-8 track-list document (TXT: artist — title; CSV/TSV: explicit artist/title column headers, English or Russian; JSON: explicit array of artist/title objects or a tracks wrapper) or paste the names. The parser bounds sources to 2 MiB, 1000 input rows and selected metadata to 256 KiB. It rejects ambiguous columns and malformed files rather than partially and silently importing. It does not import ZIP archives, accounts, history, credentials or audio.
+3. Review the names and explicitly match them to available public providers. Artist and title must both match with whitespace, Unicode composition and case normalization; punctuation, accents, е/ё and recording versions remain distinct. Multiple exact candidates require review; missing results are distinct from refused, rate-limited or unavailable catalogs. Sequential requests are paced; no automatic retry after denial/limits. Save reviewed provider links, regardless of whether local audio exists. A separately labeled option matches on-device files.
+4. Saved imports can be reopened and updated; link-only saves no track names. Reopening does not call APIs automatically; saved links are not proof that a recording is still available. Audius/Jamendo providers control listening. No automatic download or online playback queue.
+
+The [official Yandex Music help](https://yandex.ru/support/music/ru/collection/sync-and-transfer) documents sharing a link, not an outward export API. The [Yandex ID data export guide](https://yandex.ru/support/id/ru/data#download-data) describes per-service archive requests; choose Music only and unpack on your own device. The actual archive schema and coverage of Liked tracks were **not verified**. Select a compatible metadata document only. Never share the archive password or full personal-data export. An existing CSV export from another authorized tool with explicit artist/title columns may also work; this is not a requirement to use or pay for any third-party tool.
+
+Explicitly enabled imported liked metadata can personalize the local wave and seed online discovery. No listening history is sent; only explicitly submitted searches or the disclosed reviewed track names in a matching run go to the selected catalog(s).

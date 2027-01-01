@@ -119,7 +119,7 @@ struct TrackRow: View {
         .confirmationDialog("Delete “\(track.title)” from your library?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete Track", role: .destructive) { Task { await library.deleteTrack(track.id) } }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("This removes the imported copy from Arsound, your playlists, and your queue. The original file stays in Files.") }
+        } message: { Text("This removes the imported copy from Crossound, your playlists, and your queue. The original file stays in Files.") }
     }
 
     private static func length(_ duration: Double) -> String? {

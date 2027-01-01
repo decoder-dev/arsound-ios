@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Crossound</title>
+  <desc id="desc">Two signal paths cross, one passing over the other. Original app icon for Crossound by decoder-dev.</desc>
+  <defs>
+    <linearGradient id="ground" x1="0%" y1="0%" x2="88%" y2="100%">
+      <stop stop-color="#DC6343" data-tinted="#242424"/>
+      <stop offset="0.48" stop-color="#BB403B" data-tinted="#171717"/>
+      <stop offset="1" stop-color="#872D45" data-tinted="#101010"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop stop-color="#FFDFB7" data-dark="#FF9C7E" data-tinted="#E5E5E5"/>
+      <stop offset="0.47" stop-color="#FFEDD3" data-dark="#FFB48A" data-tinted="#F3F3F3"/>
+      <stop offset="1" stop-color="#FFF8EA" data-dark="#FFD3A7" data-tinted="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="rear" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#FFD2A4" data-dark="#EE806E" data-tinted="#B7B7B7"/>
+      <stop offset="1" stop-color="#F8B393" data-dark="#DD6A62" data-tinted="#A7A7A7"/>
+    </linearGradient>
+    <path id="rising-signal" d="M214 665H298C390 665 428 610 483 528L536 448C585 374 623 322 723 322H810"/>
+    <path id="falling-signal" d="M214 322H297C389 322 429 389 484 477L536 558C583 630 625 687 723 687H810"/>
+    <mask id="crossing" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="white"/>
+      <use xlink:href="#rising-signal" fill="none" stroke="black" stroke-linecap="round" stroke-width="168"/>
+    </mask>
+  </defs>
+  <rect id="background" width="1024" height="1024" fill="url(#ground)"/>
+  <g transform="translate(0 10)" fill="none" stroke-linecap="round">
+    <use xlink:href="#falling-signal" stroke="url(#rear)" stroke-width="105" mask="url(#crossing)"/>
+    <use xlink:href="#rising-signal" stroke="url(#front)" stroke-width="118"/>
+  </g>
+</svg>

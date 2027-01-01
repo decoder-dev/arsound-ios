@@ -96,7 +96,7 @@ private struct LibraryEmptyState: View {
                         .font(.title2.weight(.bold))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Choose audio from Files to keep a copy in Arsound and listen offline.")
+                    Text("Choose audio from Files to keep a copy in Crossound and listen offline.")
                         .font(.body)
                         .foregroundStyle(Color.primary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -236,36 +236,39 @@ struct SearchView: View {
 
     var body: some View {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        Group {
-            if library.isLoading {
-                ProgressView("Opening library…").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if library.tracks.isEmpty {
-                LibraryEmptyState(importing: library.isImporting) { showImporter = true }
-            } else if text.isEmpty {
-                List {
-                    Section("Recently Added") {
-                        LibrarySongRows(tracks: Array(LibraryTrackOrder.recent.arranged(library.tracks).prefix(10)))
-                    }
-                }
-                .listStyle(.insetGrouped)
-            } else {
-                let matches = LibraryTrackOrder.title.arranged(LibraryTrackOrder.matching(library.tracks, query: text))
-                if matches.isEmpty {
-                    ContentUnavailableView.search(text: text)
-                } else {
-                    List { Section("Tracks") { LibrarySongRows(tracks: matches) } }.listStyle(.insetGrouped)
-                }
-            }
-        }
-        .navigationTitle("Search")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                NavigationLink { OnlineDiscoveryView() } label: {
-                    Image(systemName: "globe").accessibilityLabel("Online Discovery")
+        let matches = LibraryTrackOrder.title.arranged(LibraryTrackOrder.matching(library.tracks, query: text))
+        List {
+            Section {
+                NavigationLink { OnlineDiscoveryView(initialQuery: text) } label: {
+                    Label("Search Online Catalogs", systemImage: "globe")
+                        .font(.body.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("search.online")
+            } footer: {
+                Text("Find tracks from available music providers without downloading audio.")
+            }
+            if library.isLoading {
+                Section { ProgressView("Opening library…") }
+            } else if library.tracks.isEmpty {
+                Section("On-Device Library") {
+                    Text("No Local Audio Yet").foregroundStyle(.secondary)
+                    Button("Import Audio", systemImage: "square.and.arrow.down") { showImporter = true }
+                        .disabled(library.isImporting)
+                }
+            } else if text.isEmpty {
+                Section("Recently Added") {
+                    LibrarySongRows(tracks: Array(LibraryTrackOrder.recent.arranged(library.tracks).prefix(10)))
+                }
+            } else if matches.isEmpty {
+                Section("On-Device Library") { Text("No Local Results").foregroundStyle(.secondary) }
+            } else {
+                Section("Tracks") { LibrarySongRows(tracks: matches) }
             }
         }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Search")
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Tracks, artists, or albums")
         .modifier(LocalAudioImporter(presented: $showImporter))
     }
@@ -276,6 +279,7 @@ struct SearchView: View {
 @MainActor
 struct WaveView: View {
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var providerSession: ProviderSession
     @EnvironmentObject private var player: PlaybackController
     @Environment(\.dynamicTypeSize) private var waveTextSize
     @State private var showsPlaylistName = false
@@ -367,6 +371,13 @@ struct WaveView: View {
                 }
                 waveTrackSections
             }
+            Section {
+                NavigationLink { FavoriteDiscoveryView(clientID: $providerSession.jamendoClientID) } label: {
+                    Label("Discover Online From Favorites", systemImage: "sparkles")
+                        .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("wave.online")
+            } footer: { Text("Search related tracks from your favorites and enabled imported likes. Providers control listening.") }
         }
         .navigationTitle("My Wave")
         .navigationBarTitleDisplayMode(waveTextSize.isAccessibilitySize ? .inline : .automatic)
@@ -607,33 +618,34 @@ struct ListeningHistoryView: View {
 
 @MainActor
 private struct OnlineDiscoveryView: View {
-    @State private var jamendoClientID = ""
+    @EnvironmentObject private var providerSession: ProviderSession
+    var initialQuery = ""
     var body: some View {
         List {
             Section {
-                NavigationLink { CatalogBrowseView(source: nil, clientID: $jamendoClientID) } label: {
+                NavigationLink { CatalogBrowseView(source: nil, clientID: $providerSession.jamendoClientID, initialQuery: initialQuery) } label: {
                     Label("Automatic", systemImage: "arrow.triangle.branch")
                 }
                 .accessibilityIdentifier("discovery.auto")
-                NavigationLink { CatalogBrowseView(source: .audius, clientID: $jamendoClientID) } label: {
+                NavigationLink { CatalogBrowseView(source: .audius, clientID: $providerSession.jamendoClientID, initialQuery: initialQuery) } label: {
                     Label("Audius", systemImage: "waveform")
                 }
                 .accessibilityIdentifier("discovery.audius")
-                NavigationLink { CatalogBrowseView(source: .jamendo, clientID: $jamendoClientID) } label: {
+                NavigationLink { CatalogBrowseView(source: .jamendo, clientID: $providerSession.jamendoClientID, initialQuery: initialQuery) } label: {
                     Label("Jamendo", systemImage: "music.note.list")
                 }
                 .accessibilityIdentifier("discovery.jamendo")
-                NavigationLink { ListenBrainzView(clientID: $jamendoClientID) } label: {
+                NavigationLink { ListenBrainzView(clientID: $providerSession.jamendoClientID) } label: {
                     Label("ListenBrainz", systemImage: "sparkles")
                 }
                 .accessibilityIdentifier("discovery.listenbrainz")
             } header: {
                 Text("Online Sources")
             } footer: {
-                Text("Search public catalogs and explore recommendations. Audio plays on the provider’s official page; imported files stay in your library.")
+                Text("Search public catalogs and explore recommendations. Listening uses the provider’s official player or page. Imported files stay in your library.")
             }
             Section {
-                NavigationLink { FavoriteDiscoveryView(clientID: $jamendoClientID) } label: {
+                NavigationLink { FavoriteDiscoveryView(clientID: $providerSession.jamendoClientID) } label: {
                     Label("Discover From Favorites", systemImage: "heart.text.square")
                 }
                 .accessibilityIdentifier("discovery.favorites")
@@ -697,7 +709,7 @@ private struct ProviderAudioQualityView: View {
     var body: some View {
         List {
             Section("Local Audio") {
-                Text("Arsound keeps your imported file unchanged. Actual codec, sample rate and bitrate depend on the file and device output.")
+                Text("Crossound keeps your imported file unchanged. Actual codec, sample rate and bitrate depend on the file and device output.")
             }
             Section("Audius") {
                 Text("Audius describes streaming at 320 kbps and 48 kHz. Availability and playback are controlled by Audius.")
@@ -767,9 +779,9 @@ struct CatalogBrowseView: View {
                     .accessibilityIdentifier("catalog.trending")
             } footer: {
                 if source == nil {
-                    Text("Automatic may send your submitted query to both configured catalogs. Playback opens the provider’s official page.")
+                    Text("Automatic may send your submitted query to both configured catalogs. Listening opens the provider’s official player or page.")
                 } else {
-                    Text("Only the search terms you submit are sent to this service. Playback opens its official page.")
+                    Text("Only the search terms you submit are sent to this service. Listening opens its official player or page.")
                 }
             }
 
@@ -809,7 +821,7 @@ struct CatalogBrowseView: View {
                     ForEach(tracks) { track in
                         if track.hasValidPage {
                             VStack(alignment: .leading, spacing: 4) {
-                                Link(destination: track.pageURL) {
+                                ProviderListeningLink(source: track.source, pageURL: track.pageURL, title: track.title) {
                                     VStack(alignment: .leading, spacing: 5) {
                                     Text(verbatim: track.title).font(.headline).foregroundStyle(Color.primary)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -822,7 +834,7 @@ struct CatalogBrowseView: View {
                                 }
                                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 }
-                                .accessibilityHint("Opens the official provider page outside Arsound.")
+                                .accessibilityHint("Shows listening options on the provider’s official page.")
                                 .accessibilityIdentifier("catalog.track.\(track.id)")
                                 if track.source == .jamendo && !clientID.isEmpty {
                                     Button("Find Similar Tracks", systemImage: "sparkles") {
@@ -883,7 +895,7 @@ struct CatalogBrowseView: View {
             Text("Jamendo Setup")
         } footer: {
             if source == nil {
-                Text("Optional. With a Jamendo client ID, Automatic searches Jamendo first and then Audius if needed. Without it, only Audius is available. The ID is kept for this discovery session.")
+                Text("Optional. With a Jamendo client ID, Automatic searches Jamendo first and then Audius if needed. Without it, only Audius is available. The ID is kept for this app session.")
             } else {
                 Text("Use your own registered client ID. It is not saved or included in the app. Follow Jamendo’s non-commercial API terms.")
             }
@@ -980,7 +992,7 @@ private struct ListenBrainzView: View {
                     .disabled(!canLoad)
                     .accessibilityIdentifier("listenbrainz.load")
             } footer: {
-                Text("Enter a public ListenBrainz username. Arsound does not submit your library or listening history.")
+                Text("Enter a public ListenBrainz username. Crossound does not submit your library or listening history.")
             }
             if loading {
                 Section {
@@ -1069,7 +1081,7 @@ private func discoveryError(_ error: Error) -> LocalizedStringKey {
     return "Couldn’t Load Online Results. Check Your Connection and Settings."
 }
 
-private func discoveryHTTP() -> any CatalogHTTPClient {
+func discoveryHTTP() -> any CatalogHTTPClient {
     #if DEBUG
     let args = ProcessInfo.processInfo.arguments
     if args.contains("-ui-testing") && args.contains("-catalog-fixtures") { return DiscoveryFixtureHTTP() }

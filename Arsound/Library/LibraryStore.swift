@@ -26,6 +26,7 @@ final class LibraryStore: ObservableObject {
     var playlists: [Playlist] { snapshot.playlists }
     var bookmarks: [SoundCloudBookmark] { snapshot.bookmarks }
     var yandexReferences: [YandexPlaylistReference] { snapshot.yandexReferences ?? [] }
+    var yandexProviderMappings: [YandexProviderPlaylistMapping] { snapshot.yandexProviderMappings ?? [] }
     var wave: WaveState { snapshot.wave ?? WaveState() }
 
     func setExcluded(_ id: UUID, excluded: Bool) async throws {
@@ -366,11 +367,51 @@ final class LibraryStore: ObservableObject {
         }
     }
 
+    /// Reuse reviewed bookmarks only for exact rows still present in the new source.
+    /// The caller can be editing a freshly constructed reference to the same canonical URL.
+    func yandexProviderMapping(for reference: YandexPlaylistReference) -> YandexProviderPlaylistMapping? {
+        guard let saved = yandexReferences.first(where: { $0.url == reference.url }),
+              let mapping = yandexProviderMappings.first(where: { $0.referenceID == saved.id }) else { return nil }
+        return Self.carryForward(mapping, to: reference)
+    }
+
+    /// The user's confirmation atomically saves metadata and canonical provider page bookmarks.
+    /// Never inserts into the owned audio library or downloads anything.
+    func saveYandexProviderMatches(reference: YandexPlaylistReference,
+                                  mapping: YandexProviderPlaylistMapping) async throws {
+        try await mutateAwait { state in
+            guard YandexPlaylistImport.isCanonicalReference(reference),
+                  mapping.isValid(for: reference) else { throw YandexImportError.invalidReference }
+            try Self.upsertYandexReference(reference, in: &state)
+            guard let stored = state.yandexReferences?.first(where: { $0.url == reference.url }) else {
+                throw YandexImportError.invalidReference
+            }
+            let committed = mapping.withReferenceID(stored.id)
+            guard committed.isValid(for: stored) else { throw YandexImportError.invalidReference }
+            var mappings = state.yandexProviderMappings ?? []
+            mappings.removeAll { $0.referenceID == stored.id }
+            mappings.append(committed)
+            state.yandexProviderMappings = mappings
+        }
+    }
+
+    private static func carryForward(_ mapping: YandexProviderPlaylistMapping,
+                                     to reference: YandexPlaylistReference) -> YandexProviderPlaylistMapping? {
+        let selections = Dictionary(mapping.selections.map { ($0.input, $0) },
+                                    uniquingKeysWith: { first, _ in first })
+        let kept = reference.tracks.compactMap { selections[$0] }
+        guard !kept.isEmpty else { return nil }
+        let next = YandexProviderPlaylistMapping(referenceID: reference.id, selections: kept)
+        return next.isValid(for: reference) ? next : nil
+    }
+
     /// Discard the saved reference only. Other playlists and the listener's audio stay intact.
     func removeYandexReference(id: UUID) async throws {
         try await mutateAwait { state in
             state.yandexReferences?.removeAll { $0.id == id }
             if state.yandexReferences?.isEmpty == true { state.yandexReferences = nil }
+            state.yandexProviderMappings?.removeAll { $0.referenceID == id }
+            if state.yandexProviderMappings?.isEmpty == true { state.yandexProviderMappings = nil }
         }
     }
 
@@ -406,6 +447,15 @@ final class LibraryStore: ObservableObject {
             references.append(item)
         }
         state.yandexReferences = references
+        // Editing/reimporting a source must never retain obsolete mappings. A link-only
+        // resave retains earlier metadata and therefore preserves already confirmed bookmarks.
+        if let current = references.first(where: { $0.url == item.url }),
+           let old = state.yandexProviderMappings?.first(where: { $0.referenceID == current.id }) {
+            var mappings = state.yandexProviderMappings ?? []
+            mappings.removeAll { $0.referenceID == current.id }
+            if let next = carryForward(old, to: current) { mappings.append(next) }
+            state.yandexProviderMappings = mappings.isEmpty ? nil : mappings
+        }
     }
 
     func savePlaylistName(id: UUID, name: String) async throws {

@@ -2,6 +2,12 @@ import ArsoundCore
 import SwiftUI
 import UIKit
 
+/// Developer IDs live only in this app session, never in the library or defaults.
+@MainActor
+final class ProviderSession: ObservableObject {
+    @Published var jamendoClientID = ""
+}
+
 /// Each tab is a stable navigation root. Opening or dismissing the player does
 /// not rebuild the tabs, discard a search query, or pop a playlist detail.
 @MainActor
@@ -12,6 +18,7 @@ struct RootView: View {
     let player: PlaybackController
     @ObservedObject var startup: AppStartup
 
+    @StateObject private var providerSession = ProviderSession()
     @State private var selectedTab: Destination = .library
     @State private var presentsPlayer = false
     @State private var notices: [AppNotice] = []
@@ -45,6 +52,7 @@ struct RootView: View {
                 tabs
             }
         }
+        .environmentObject(providerSession)
         .task { await startup.open(library: library, player: player) }
         .onChange(of: library.tracks) { _, _ in
             guard startup.phase == .ready else { return }

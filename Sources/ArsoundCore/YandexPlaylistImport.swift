@@ -135,41 +135,88 @@ public enum YandexPlaylistImport {
                              title: cleaned(title).lowercased(with: foldLocale))
     }
 
+    /// Common validation for structured export rows and plain text. Count physical inputs
+    /// before deduplication so a repeated row cannot bypass the 1,000-row resource limit.
+    struct TrackCollector {
+        private var seen = Set<YandexTrackReference>()
+        private var remainingBytes = YandexPlaylistImport.maxTextBytes
+        private var remainingNormalizedBytes = YandexPlaylistImport.maxTextBytes
+        private var count = 0
+        private(set) var result: [YandexTrackReference] = []
+
+        init() {}
+
+        mutating func append(artist: String, title: String, row: Int) throws {
+            count += 1
+            guard count <= YandexPlaylistImport.maxTracks else { throw YandexImportError.tooManyTracks }
+            for field in [artist, title] {
+                let bytes = field.utf8.count
+                guard bytes <= remainingBytes else { throw YandexImportError.textTooLarge }
+                remainingBytes -= bytes
+            }
+            let artist = YandexPlaylistImport.cleaned(artist), title = YandexPlaylistImport.cleaned(title)
+            guard YandexPlaylistImport.acceptable(artist, limit: 512), YandexPlaylistImport.acceptable(title, limit: 512) else {
+                throw YandexImportError.invalidLine(row)
+            }
+            if seen.insert(YandexPlaylistImport.signature(artist: artist, title: title)).inserted {
+                // A few Unicode scalars expand under NFC; the persisted representation,
+                // not only the raw input, must fit the snapshot's metadata budget.
+                let bytes = artist.utf8.count + title.utf8.count
+                guard bytes <= remainingNormalizedBytes else { throw YandexImportError.textTooLarge }
+                remainingNormalizedBytes -= bytes
+                result.append(YandexTrackReference(artist: artist, title: title))
+            }
+        }
+    }
+
     /// Each nonblank row is "Artist — Title", "Artist – Title", or "Artist - Title". The first
     /// spaced separator wins, so a further dash in the title is preserved. Invalid rows are
     /// reported by their original 1-based line number rather than silently dropped.
     public static func parse(_ text: String) throws -> [YandexTrackReference] {
         guard text.utf8.count <= maxTextBytes else { throw YandexImportError.textTooLarge }
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline })
-        var seen = Set<YandexTrackReference>()
-        var result: [YandexTrackReference] = []
-        var rowCount = 0
+        var collector = TrackCollector()
         for (index, line) in lines.enumerated() {
             let value = cleaned(String(line))
             guard !value.isEmpty else { continue }
-            rowCount += 1
-            guard rowCount <= maxTracks else { throw YandexImportError.tooManyTracks }
             let separators = [" — ", " – ", " - "].compactMap { value.range(of: $0) }
             guard let separator = separators.min(by: { $0.lowerBound < $1.lowerBound }) else {
                 throw YandexImportError.invalidLine(index + 1)
             }
-            let artist = String(value[..<separator.lowerBound]), title = String(value[separator.upperBound...])
-            guard acceptable(artist, limit: 512), acceptable(title, limit: 512) else {
-                throw YandexImportError.invalidLine(index + 1)
-            }
-            if seen.insert(signature(artist: artist, title: title)).inserted {
-                result.append(YandexTrackReference(artist: artist, title: title))
-            }
+            try collector.append(artist: String(value[..<separator.lowerBound]),
+                                 title: String(value[separator.upperBound...]), row: index + 1)
         }
-        return result
+        return collector.result
     }
 
     public static func makeReference(title: String, urlText: String, trackText: String = "") throws -> YandexPlaylistReference {
+        let (name, url) = try validatedTitleAndURL(title, urlText)
+        return YandexPlaylistReference(title: name, url: url, tracks: try parse(trackText))
+    }
+
+    /// Keep structured artist/title boundaries intact: a dash in an artist name is not
+    /// a delimiter. Apply the same Unicode, ordering, duplicate and size rules as pasted text.
+    public static func makeReference(title: String, urlText: String, tracks: [YandexTrackReference]) throws -> YandexPlaylistReference {
+        let (name, url) = try validatedTitleAndURL(title, urlText)
+        return YandexPlaylistReference(title: name, url: url, tracks: try normalizedTracks(tracks))
+    }
+
+    /// Validate a standalone list without inventing a source URL or converting it to text.
+    public static func normalizedTracks(_ tracks: [YandexTrackReference]) throws -> [YandexTrackReference] {
+        guard tracks.count <= maxTracks else { throw YandexImportError.tooManyTracks }
+        var collector = TrackCollector()
+        for (index, track) in tracks.enumerated() {
+            try collector.append(artist: track.artist, title: track.title, row: index + 1)
+        }
+        return collector.result
+    }
+
+    private static func validatedTitleAndURL(_ title: String, _ urlText: String) throws -> (String, URL) {
         guard let url = canonicalURL(urlText) else { throw YandexImportError.invalidURL }
         guard title.utf8.count <= 1_024 else { throw YandexImportError.invalidTitle }
         let name = cleaned(title)
         guard acceptable(name, limit: 256) else { throw YandexImportError.invalidTitle }
-        return YandexPlaylistReference(title: name, url: url, tracks: try parse(trackText))
+        return (name, url)
     }
 
     /// Revalidate even decoded metadata before persisting it. A different or expiring URL,

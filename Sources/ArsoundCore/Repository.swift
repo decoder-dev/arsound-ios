@@ -113,6 +113,15 @@ public actor LibraryRepository {
                 throw LibraryRepositoryError.inconsistentSnapshot
             }
         }
+        if let mappings = library.yandexProviderMappings {
+            let references = Dictionary((library.yandexReferences ?? []).map { ($0.id, $0) },
+                                        uniquingKeysWith: { first, _ in first })
+            guard Set(mappings.map(\.referenceID)).count == mappings.count,
+                  mappings.allSatisfy({ mapping in
+                      guard let reference = references[mapping.referenceID] else { return false }
+                      return mapping.isValid(for: reference)
+                  }) else { throw LibraryRepositoryError.inconsistentSnapshot }
+        }
         for track in library.tracks {
             guard track.duration.isFinite, track.duration >= 0 else {
                 throw LibraryRepositoryError.inconsistentSnapshot

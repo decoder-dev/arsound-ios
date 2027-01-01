@@ -80,7 +80,7 @@ public struct ListenBrainzRecommendations {
         request.httpMethod = "GET"
         request.httpShouldHandleCookies = false
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Arsound-iOS/1.0 (https://github.com/decoder-dev/arsound-ios)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Crossound-iOS/1.1 (https://github.com/decoder-dev/arsound-ios)", forHTTPHeaderField: "User-Agent")
         let bytes = try await http.data(for: request)
         try Task.checkCancellation()
         return try JSONDecoder().decode(type, from: bytes)

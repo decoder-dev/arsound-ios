@@ -130,6 +130,70 @@ final class LocalImporterTests: XCTestCase {
         XCTAssertEqual(restored.tracks.map(\.id), [local.id])
     }
 
+    func testActualMetadataFileReaderBoundsAndPreservesSource() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let csv = fixture.directory.appendingPathComponent("Metadata.csv")
+        let bytes = Data("title,artist,url\nQuiet title,Lab — One,https://never-access.invalid/private\n".utf8)
+        try bytes.write(to: csv)
+        XCTAssertEqual(try YandexTrackListFileReader.read(csv), [.init(artist: "Lab — One", title: "Quiet title")])
+        XCTAssertEqual(try Data(contentsOf: csv), bytes)
+        let huge = fixture.directory.appendingPathComponent("Oversize.csv")
+        try Data(repeating: 0x20, count: YandexTrackListFileImport.maxFileBytes + 1).write(to: huge)
+        XCTAssertThrowsError(try YandexTrackListFileReader.read(huge)) {
+            XCTAssertEqual($0 as? YandexTrackListFileError, .fileTooLarge)
+        }
+        let remote = try XCTUnwrap(URL(string: "https://never-access.invalid/metadata.csv"))
+        XCTAssertThrowsError(try YandexTrackListFileReader.read(remote))
+    }
+
+    @MainActor
+    func testConfirmedProviderLinksAreDurableWithoutOwnedAudioAndPrunedOnEdit() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let repo = LibraryRepository(root: fixture.library)
+        let library = LibraryStore(repository: repo)
+        let url = "https://music.yandex.ru/playlists/lk.11111111-2222-4333-8444-555555555555"
+        let ref = try YandexPlaylistImport.makeReference(title: "Liked", urlText: url,
+            trackText: "Maker — Quiet title\nAnother — Unknown")
+        let page = try XCTUnwrap(URL(string: "https://audius.co/fixture/quiet-title"))
+        let live = YandexProviderBookmark(source: .audius, remoteID: "PrivateFixtureID", title: "QUIET TITLE",
+                                         artist: "MAKER", pageURL: page)
+        let choice = YandexProviderSelection(input: ref.tracks[0], bookmark: live)
+        let mapping = YandexProviderPlaylistMapping(referenceID: ref.id, selections: [choice])
+        XCTAssertTrue(mapping.isValid(for: ref))
+        try await library.saveYandexProviderMatches(reference: ref, mapping: mapping)
+        XCTAssertTrue(library.tracks.isEmpty)
+        XCTAssertTrue(library.playlists.isEmpty)
+        XCTAssertTrue(library.yandexProviderMappings[0].selections[0].bookmark.isSavedPageOnly)
+        XCTAssertEqual(library.yandexProviderMappings[0].selections[0].bookmark.remoteID, "")
+        let data = String(decoding: try JSONEncoder().encode(library.snapshot), as: UTF8.self)
+        XCTAssertFalse(data.contains("PrivateFixtureID"))
+        XCTAssertFalse(data.contains("QUIET TITLE"))
+        XCTAssertTrue(data.contains("Quiet title"))
+        let restored = LibraryStore(repository: LibraryRepository(root: fixture.library))
+        await restored.load()
+        XCTAssertEqual(restored.snapshot, library.snapshot)
+        XCTAssertEqual(restored.yandexProviderMapping(for: ref)?.selections.first?.bookmark.pageURL, page)
+
+        // Reopening with only the link cannot erase earlier track metadata or reviewed links.
+        let link = try YandexPlaylistImport.makeReference(title: "Renamed", urlText: url)
+        try await restored.saveYandexReference(link)
+        XCTAssertEqual(restored.yandexReferences.first?.id, ref.id)
+        XCTAssertEqual(restored.yandexProviderMappings.first?.referenceID, ref.id)
+        // Replacing the list with a different input prunes the stale mapping.
+        let changed = try YandexPlaylistImport.makeReference(title: "Renamed", urlText: url,
+                                                              trackText: "Another — Unknown")
+        try await restored.saveYandexReference(changed)
+        XCTAssertTrue(restored.yandexProviderMappings.isEmpty)
+        XCTAssertTrue(restored.tracks.isEmpty)
+        XCTAssertTrue(restored.playlists.isEmpty)
+        XCTAssertEqual(restored.yandexReferences.first?.tracks, changed.tracks)
+        let again = LibraryStore(repository: LibraryRepository(root: fixture.library))
+        await again.load()
+        XCTAssertEqual(again.snapshot, restored.snapshot)
+    }
+
     func testSizeLimitAndLocalFilesOnly() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

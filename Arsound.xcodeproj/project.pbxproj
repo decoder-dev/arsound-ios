@@ -29,6 +29,11 @@
 		C7AA8DB8891FF364CE6DD306 /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0587E1AD2DDDE03CA7223D1 /* QueueView.swift */; };
 		EE7934A7E94B0C5C815123EA /* PlayerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD930DE38479B1DE6164750 /* PlayerViews.swift */; };
 		EED2DA04C7138776ED352B3C /* ArsoundCore in Frameworks */ = {isa = PBXBuildFile; productRef = BEBA796A7454D7FBAA1D757C /* ArsoundCore */; };
+		FDCB9226E7C6C3B842D1BF85 /* ProviderListeningSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F04857C54A7151BA7A1D1DA7 /* ProviderListeningSheet.swift */; };
+		904E042E17C6A0E911B90B7E /* YandexImportWizard.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC133D118864B261A8BE80D /* YandexImportWizard.swift */; };
+		4352B61D1A89B3D8C31FDFDA /* YandexProviderMatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06F6CBC1586EBFC8D63394C4 /* YandexProviderMatchView.swift */; };
+		A7B0AB896B13481C432BC98C /* ProviderMatch.strings in Resources */ = {isa = PBXBuildFile; fileRef = A4A8A820EAAED528DB3098CC /* ProviderMatch.strings */; };
+		0F34ACB84711BC302F0EC9BB /* ProviderListening.strings in Resources */ = {isa = PBXBuildFile; fileRef = BCBB77CE11A3AC9BDD241031 /* ProviderListening.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,6 +78,13 @@
 		E82E05A39D627CE478047DA7 /* PlaybackController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackController.swift; sourceTree = "<group>"; };
 		F39A374D295242C7970358BD /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		FA2A1033C574DC0D9F55A581 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		F04857C54A7151BA7A1D1DA7 /* ProviderListeningSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderListeningSheet.swift; sourceTree = "<group>"; };
+		ABC133D118864B261A8BE80D /* YandexImportWizard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YandexImportWizard.swift; sourceTree = "<group>"; };
+		06F6CBC1586EBFC8D63394C4 /* YandexProviderMatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YandexProviderMatchView.swift; sourceTree = "<group>"; };
+		CABEEED6CF17857C128C3A3E /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/ProviderMatch.strings; sourceTree = "<group>"; };
+		F693BFCFCFBEBAC726B2848C /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/ProviderMatch.strings; sourceTree = "<group>"; };
+		13ED07DDE7F063199F5CF289 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/ProviderListening.strings; sourceTree = "<group>"; };
+		86E5C0B25DDDF4943E380A3B /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/ProviderListening.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -109,6 +121,8 @@
 			children = (
 				0B2AF19C3419D6C6CF140F97 /* Assets.xcassets */,
 				B3F35738222A8BF0B6C03C27 /* Localizable.strings */,
+				BCBB77CE11A3AC9BDD241031 /* ProviderListening.strings */,
+				A4A8A820EAAED528DB3098CC /* ProviderMatch.strings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -193,6 +207,9 @@
 				FA2A1033C574DC0D9F55A581 /* RootView.swift */,
 				0BFC752B4B00D1A98A7C2FE0 /* SettingsView.swift */,
 				8BC8EC506149657AB2CBB054 /* TrackRow.swift */,
+				06F6CBC1586EBFC8D63394C4 /* YandexProviderMatchView.swift */,
+				ABC133D118864B261A8BE80D /* YandexImportWizard.swift */,
+				F04857C54A7151BA7A1D1DA7 /* ProviderListeningSheet.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -304,6 +321,8 @@
 			files = (
 				4F847037C56D84BAAF9453B1 /* Assets.xcassets in Resources */,
 				00DE5D828A3AA2B5EEAF426D /* Localizable.strings in Resources */,
+				0F34ACB84711BC302F0EC9BB /* ProviderListening.strings in Resources */,
+				A7B0AB896B13481C432BC98C /* ProviderMatch.strings in Resources */,
 				13375DCA11CABF83458574DA /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -346,6 +365,9 @@
 				1C9D4A876232FAAA6C6DFA5D /* SettingsView.swift in Sources */,
 				8D9ADCF02C59B591BA239392 /* SystemMediaBridge.swift in Sources */,
 				1DAEB08AFBDA2BA172977CEF /* TrackRow.swift in Sources */,
+				4352B61D1A89B3D8C31FDFDA /* YandexProviderMatchView.swift in Sources */,
+				904E042E17C6A0E911B90B7E /* YandexImportWizard.swift in Sources */,
+				FDCB9226E7C6C3B842D1BF85 /* ProviderListeningSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -363,6 +385,27 @@
 			targetProxy = B2804FC0B84535DCF23C2916 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		A4A8A820EAAED528DB3098CC /* ProviderMatch.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				CABEEED6CF17857C128C3A3E /* en */,
+				F693BFCFCFBEBAC726B2848C /* ru */,
+			);
+			name = ProviderMatch.strings;
+			sourceTree = "<group>";
+		};
+		BCBB77CE11A3AC9BDD241031 /* ProviderListening.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				13ED07DDE7F063199F5CF289 /* en */,
+				86E5C0B25DDDF4943E380A3B /* ru */,
+			);
+			name = ProviderListening.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		0472F01313A4606082A54496 /* Debug */ = {
@@ -436,7 +479,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Arsound/Info.plist;
@@ -444,7 +487,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound;
 				PRODUCT_MODULE_NAME = Arsound;
 				PRODUCT_NAME = Arsound;
@@ -459,7 +502,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -468,7 +511,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound;
 				PRODUCT_MODULE_NAME = Arsound;
 				PRODUCT_NAME = Arsound;

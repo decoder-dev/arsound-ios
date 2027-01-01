@@ -36,7 +36,7 @@ public struct AudiusCatalog {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("Arsound-iOS/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("Crossound-iOS/1.1", forHTTPHeaderField: "User-Agent")
         try Task.checkCancellation()
         let data = try await http.data(for: request)
         try Task.checkCancellation()

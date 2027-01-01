@@ -52,12 +52,13 @@ struct SettingsView: View {
                 }
             }
             Section("Privacy") {
-                Text("Arsound stores imported audio, lyrics and playlists on this device. It doesn’t upload your library or require an account.")
-                Text("Bookmarks open outside Arsound only when you choose one. They don’t add audio to your library.")
+                Text("Crossound stores imported audio, lyrics and playlists on this device. It doesn’t upload your library or require an account.")
+                Text("Bookmarks open outside Crossound only when you choose one. They don’t add audio to your library.")
                 Text("Online Discovery sends only requests you submit to your selected provider. It does not upload local files or listening history.")
             }
             Section("About") {
-                LabeledContent("App", value: "Arsound")
+                LabeledContent("App", value: "Crossound").accessibilityIdentifier("settings.appName")
+                LabeledContent("Developer", value: "decoder-dev").accessibilityIdentifier("settings.developer")
                 if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                     LabeledContent("Version", value: version)
                 }
@@ -138,7 +139,7 @@ private struct PublicBookmarksView: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel(Text(verbatim: bookmark.title))
                             .accessibilityValue(Text(verbatim: bookmark.url.absoluteString))
-                            .accessibilityHint("Opens this public link outside Arsound.")
+                            .accessibilityHint("Opens this public link outside Crossound.")
                             .accessibilityAddTraits(.isLink)
                             Menu {
                                 Button("Edit Bookmark", systemImage: "pencil") { editor = BookmarkEditorItem(bookmark) }
@@ -153,7 +154,7 @@ private struct PublicBookmarksView: View {
                         }
                     }
                 } footer: {
-                    Text("These are links, not audio files. Opening a link leaves Arsound.")
+                    Text("These are links, not audio files. Opening a link leaves Crossound.")
                 }
             }
         }
@@ -181,7 +182,7 @@ private struct PublicBookmarksView: View {
         .alert("Couldn’t Open Bookmark", isPresented: $openFailed) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Arsound can only open public SoundCloud track and playlist links.")
+            Text("Crossound can only open public SoundCloud track and playlist links.")
         }
     }
 }

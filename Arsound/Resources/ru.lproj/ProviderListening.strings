@@ -1,0 +1,7 @@
+"Listen with Provider" = "Прослушать на сервисе";
+"Close" = "Закрыть";
+"Playback and availability are controlled by this provider. The app does not download the track or add it to your offline queue." = "Воспроизведением и доступностью управляет музыкальный сервис. Приложение не скачивает трек и не добавляет его в офлайн-очередь.";
+"Open Provider Player" = "Открыть плеер сервиса";
+"Open Original Page" = "Открыть страницу трека";
+"Provider Options" = "Способы прослушивания";
+"This opens a provider-hosted page in Safari. The provider may require sign-in, restrict access or show its own controls." = "Страница сервиса откроется в Safari. Сервис может потребовать вход, ограничить доступ или показать собственные элементы управления.";
