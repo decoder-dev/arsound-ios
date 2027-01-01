@@ -155,6 +155,9 @@ struct ProviderSettingsView: View {
                 LabeledContent("ListenBrainz", value: String(localized: "Recommendations Only"))
                 LabeledContent("Yandex Music", value: String(localized: "Playlist Import"))
                 LabeledContent("SoundCloud", value: String(localized: "Links Only"))
+                LabeledContent("Openverse", value: String(localized: "No Account Needed"))
+                LabeledContent("Radio Browser", value: String(localized: "Station Directory"))
+                NavigationLink("More Music Services") { AdditionalServiceDirectoryView() }
             }
             Section {
                 Text("Online search uses available public catalogs. They may not contain the recording you want. Listening opens the selected provider’s official page; imported audio plays in Crossound.")

@@ -683,6 +683,20 @@ private struct OnlineDiscoveryView: View {
                     Label("Audio Quality by Service", systemImage: "waveform.path")
                 }
             }
+            Section("More Discovery") {
+                NavigationLink { AdditionalDiscoveryView(source: .openverse, initialQuery: initialQuery) } label: {
+                    Label("Openverse", systemImage: "magnifyingglass")
+                }
+                .accessibilityIdentifier("discovery.openverse")
+                NavigationLink { AdditionalDiscoveryView(source: .radio) } label: {
+                    Label("Radio Browser", systemImage: "radio")
+                }
+                .accessibilityIdentifier("discovery.radio")
+                NavigationLink { AdditionalServiceDirectoryView() } label: {
+                    Label("More Music Services", systemImage: "globe")
+                }
+                .accessibilityIdentifier("discovery.moreServices")
+            }
         }
         .navigationTitle("Online Discovery")
     }
@@ -1134,6 +1148,18 @@ private struct DiscoveryFixtureHTTP: CatalogHTTPClient {
             }) == true { throw CatalogHTTPError.status(403) }
             json = """
             {"headers":{"code":0,"status":"success"},"results":[{"id":"1234","name":"Jamendo Fixture","artist_name":"Fixture Artist","duration":120}]}
+            """
+        case "api.openverse.org":
+            json = """
+            {"results":[{"id":"33333333-3333-4333-8333-333333333333","title":"Openverse Fixture","creator":"Fixture Creator","source":"jamendo","license":"by","license_version":"4.0","category":"music","mature":false}]}
+            """
+        case "all.api.radio-browser.info":
+            json = """
+            [{"name":"fixture1.api.radio-browser.info"}]
+            """
+        case "fixture1.api.radio-browser.info":
+            json = """
+            [{"stationuuid":"44444444-4444-4444-8444-444444444444","name":"Radio Fixture","countrycode":"RU","homepage":"https://radio-fixture.example.org/","codec":"MP3","bitrate":128}]
             """
         case "api.listenbrainz.org":
             if url.path.contains("/playlists/recommendations") {

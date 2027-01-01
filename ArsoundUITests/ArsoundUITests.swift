@@ -392,6 +392,49 @@ final class ArsoundUITests: XCTestCase {
         expect(app.buttons["library.empty.import"], "library is still empty")
     }
 
+    @MainActor
+    func testAdditionalDiscoverySearchAndRadioKeepLibrarySeparate() {
+        let app = launch(catalog: true)
+        tap(app.tabBars.buttons["Search"], "Search")
+        tap(app.buttons["search.online"], "online discovery")
+        let openverse = app.buttons["discovery.openverse"]
+        for _ in 0..<4 { if openverse.exists && openverse.isHittable { break }; app.swipeUp() }
+        tap(openverse, "Openverse source")
+        let submit = expect(app.buttons["extraDiscovery.submit"], "explicit search")
+        XCTAssertFalse(submit.isEnabled)
+        let query = expect(app.textFields["extraDiscovery.query"], "Openverse query")
+        tap(query, "enter metadata query")
+        query.typeText("fixture")
+        tap(submit, "search metadata")
+        let music = app.descendants(matching: .any).matching(identifier: "extraDiscovery.music.33333333-3333-4333-8333-333333333333").firstMatch
+        expect(music, "Openverse result")
+        XCTAssertTrue(music.label.contains("Fixture Creator") || app.staticTexts["Fixture Creator"].exists)
+        XCTAssertTrue(music.label.contains("CC BY 4.0") || app.staticTexts["jamendo · CC BY 4.0"].exists)
+        capture("41-openverse-attribution", app)
+        tap(app.navigationBars.firstMatch.buttons.firstMatch, "return to source list")
+        let radio = app.buttons["discovery.radio"]
+        for _ in 0..<4 { if radio.exists && radio.isHittable { break }; app.swipeUp() }
+        tap(radio, "radio directory")
+        XCTAssertEqual(app.switches["extraDiscovery.russia"].value as? String, "1")
+        tap(app.buttons["extraDiscovery.submit"], "request radio directory")
+        let station = app.buttons["extraDiscovery.radio.44444444-4444-4444-8444-444444444444"]
+        expect(station, "radio station")
+        capture("42-radio-directory", app)
+        tap(station, "inspect website destination")
+        expect(app.alerts["Open Station Website?"], "confirmation before leaving app")
+        tap(app.alerts.buttons["Cancel"], "do not open fixture site")
+        tap(app.navigationBars.firstMatch.buttons.firstMatch, "return to source list")
+        let more = app.buttons["discovery.moreServices"]
+        for _ in 0..<4 { if more.exists && more.isHittable { break }; app.swipeUp() }
+        tap(more, "official service websites")
+        let site = expect(app.descendants(matching: .any).matching(identifier: "extraDiscovery.site.0").firstMatch, "official PromoDJ site")
+        XCTAssertTrue(site.label.contains("Official Website · Links Only") || app.staticTexts["Official Website · Links Only"].firstMatch.exists)
+        capture("43-additional-service-directory", app)
+        XCTAssertFalse(app.buttons["player.open"].exists)
+        tap(app.tabBars.buttons["Library"], "local library")
+        expect(app.buttons["library.empty.import"], "library is still empty")
+    }
+
     /// LabeledContent exposes its combined label and stable identifier on iOS.
     /// Assert the actual accessibility value, not a nonexistent separate title.
     @MainActor

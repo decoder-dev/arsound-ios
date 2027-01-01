@@ -496,3 +496,29 @@
 "No Similar Tracks Returned" = "Сервис не нашёл похожих треков";
 "Search This Artist Instead" = "Найти другие треки исполнителя";
 "No Results in This Catalog" = "В этом каталоге ничего не найдено";
+
+/* Additional public discovery indexes */
+"More Discovery" = "Ещё музыка";
+"More Music Services" = "Другие музыкальные сервисы";
+"Station Directory" = "Каталог радиостанций";
+"Station Name (Optional)" = "Название станции (необязательно)";
+"Search Openverse Music" = "Поиск музыки в Openverse";
+"Russian Stations Only" = "Только российские станции";
+"Find Stations" = "Найти станции";
+"Find Music" = "Найти музыку";
+"Search the public station directory. Only HTTPS homepages are shown, not audio streams." = "Поиск в открытом каталоге станций. Показываются только сайты с HTTPS, без аудиопотоков.";
+"Search openly licensed music metadata. Verify the license and listen on the original service through Openverse." = "Поиск музыки с открытыми лицензиями. Проверяйте лицензию и переходите к оригинальному сервису через Openverse.";
+"Choose a station name or browse by country." = "Укажите название станции или найдите станции по стране.";
+"Enter an artist, title or genre, then search." = "Введите исполнителя, название или жанр и нажмите поиск.";
+"Openverse Results" = "Результаты Openverse";
+"Open on Openverse" = "Открыть в Openverse";
+"Station Websites" = "Сайты радиостанций";
+"No HTTPS Station Websites Found" = "Сайты станций с HTTPS не найдены";
+"Open Station Website?" = "Открыть сайт радиостанции?";
+"Open Website" = "Открыть сайт";
+"Radio Browser lists this community-provided website: %@. Crossound has not verified it." = "Ссылка добавлена сообществом Radio Browser: %@. Crossound не проверял этот сайт.";
+"%@ · %lld kbps (listed)" = "%@ · %lld кбит/с (по данным каталога)";
+"Official Website · Links Only" = "Официальный сайт · только ссылки";
+"These services open in your browser. Catalog API access has not been established; their availability, login and listening terms are controlled by each service." = "Сервисы открываются в браузере. Доступ к API каталогов пока не подтверждён; доступность, вход и условия прослушивания определяет каждый сервис.";
+
+"Searching…" = "Поиск…";

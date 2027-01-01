@@ -74,6 +74,33 @@ final class YandexPublicPlaylistMetadataTests: XCTestCase {
         let fakeType = Data("<script data-type='application/ld+json'>\(playlist())</script>".utf8)
         XCTAssertThrowsError(try YandexPublicPlaylistMetadata.parse(fakeType, url: url))
     }
+    func testLargePageIgnoresUnrelatedStateAndReadsCompleteMetadata() throws {
+        let huge = "<script type='application/json'>{\"ignored\":\""
+            + String(repeating: "a", count: 10 * 1024 * 1024) + "\"}</script>"
+        let markup = Data((huge + String(decoding: page(playlist()), as: UTF8.self)).utf8)
+        XCTAssertGreaterThan(markup.count, 4 * 1024 * 1024)
+        let result = try YandexPublicPlaylistMetadata.parse(markup, url: url)
+        XCTAssertEqual(result.title, "Мой список")
+        XCTAssertEqual(result.tracks.count, 2)
+    }
+
+    func testLargePageWithoutPublicMetadataStillRejectsPrivateState() {
+        let huge = "<script type='application/json'>" + String(repeating: " ", count: 5 * 1024 * 1024)
+            + playlist() + "</script>"
+        XCTAssertThrowsError(try YandexPublicPlaylistMetadata.parse(Data(huge.utf8), url: url)) {
+            XCTAssertEqual($0 as? YandexPublicMetadataError, .noPublicList)
+        }
+    }
+
+    func testLargeStandardMetadataIsBoundedSeparately() {
+        let body = String(repeating: " ", count: YandexPublicPlaylistMetadata.maxStructuredBytes + 1)
+        let huge = page(body + playlist())
+        XCTAssertLessThan(huge.count, YandexPublicPlaylistMetadata.maxResponseBytes)
+        XCTAssertThrowsError(try YandexPublicPlaylistMetadata.parse(huge, url: url)) {
+            XCTAssertEqual($0 as? YandexPublicMetadataError, .responseTooLarge)
+        }
+    }
+
     func testRejectsOversize() {
         let data = Data(repeating: 0, count: YandexPublicPlaylistMetadata.maxResponseBytes + 1)
         XCTAssertThrowsError(try YandexPublicPlaylistMetadata.parse(data, url: url)) {
