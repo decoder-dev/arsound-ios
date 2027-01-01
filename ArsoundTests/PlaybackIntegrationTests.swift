@@ -43,6 +43,44 @@ final class PlaybackIntegrationTests: XCTestCase {
         var errorDescription: String? { message }
     }
 
+    @MainActor
+    func testAudioDetailsComeFromTheImportedSilentFile() async throws {
+        let fixture = try Fixture()
+        defer { fixture.dispose() }
+        let source = try fixture.recording("Format", seconds: 2)
+        let store = LibraryStore(repository: LibraryRepository(root: fixture.library))
+        await store.importFiles([source])
+        let track = try XCTUnwrap(store.tracks.first)
+        let copy = try await store.mediaURL(for: track)
+        try FileManager.default.removeItem(at: source)
+
+        let quality = try await LocalAudioQuality.inspect(copy)
+        XCTAssertEqual(quality.codec, "PCM")
+        XCTAssertEqual(quality.sampleRate, 8_000)
+        XCTAssertEqual(quality.channels, 1)
+        XCTAssertEqual(quality.pcmBitDepth, 16)
+        // Some readers do not estimate the data rate. Zero is unknown, never a quality badge.
+        if let estimate = quality.estimatedBitsPerSecond {
+            // 8,000 samples/s × 1 channel × 16 bits, allowing for container overhead.
+            XCTAssertEqual(estimate, 128_000, accuracy: 1_024)
+        }
+        try FileManager.default.removeItem(at: copy)
+        do {
+            _ = try await LocalAudioQuality.inspect(copy)
+            XCTFail("No source details should be invented for a deleted file.")
+        } catch { }
+    }
+
+    func testAudioDetailsRejectNonLocalInputBeforeOpeningAnAsset() async throws {
+        for value in ["https://example.invalid/audio.wav", "file://example.invalid/audio.wav"] {
+            let url = try XCTUnwrap(URL(string: value))
+            do {
+                _ = try await LocalAudioQuality.inspect(url)
+                XCTFail("Only sandbox files may be inspected.")
+            } catch LocalAudioQuality.InspectionError.nonLocalURL { }
+        }
+    }
+
     /// Let KVO/AVFoundation deliver events on the main actor; never assume that play(), seek(),
     /// loading metadata, or the end notification completes in a fixed number of milliseconds.
     @MainActor

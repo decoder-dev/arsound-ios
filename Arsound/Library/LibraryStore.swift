@@ -25,6 +25,7 @@ final class LibraryStore: ObservableObject {
     var tracks: [Track] { snapshot.tracks }
     var playlists: [Playlist] { snapshot.playlists }
     var bookmarks: [SoundCloudBookmark] { snapshot.bookmarks }
+    var yandexReferences: [YandexPlaylistReference] { snapshot.yandexReferences ?? [] }
     var wave: WaveState { snapshot.wave ?? WaveState() }
 
     func setExcluded(_ id: UUID, excluded: Bool) async throws {
@@ -50,6 +51,14 @@ final class LibraryStore: ObservableObject {
             guard state.tracks.contains(where: { $0.id == id }) else { return }
             var wave = state.wave ?? WaveState()
             wave.recordEarlySkip(id, at: date)
+            state.wave = wave
+        }
+    }
+
+    func setImportedLikesLearning(_ enabled: Bool) async throws {
+        try await mutateAwait { state in
+            var wave = state.wave ?? WaveState()
+            wave.includesImportedLikes = enabled
             state.wave = wave
         }
     }
@@ -348,6 +357,55 @@ final class LibraryStore: ObservableObject {
             let ids = trackIDs.filter { available.contains($0) && seen.insert($0).inserted }
             state.playlists.append(Playlist(name: try Self.name(name), trackIDs: ids))
         }
+    }
+
+    /// Saving a URL or pasted metadata never registers local tracks or downloads any files.
+    func saveYandexReference(_ reference: YandexPlaylistReference) async throws {
+        try await mutateAwait { state in
+            try Self.upsertYandexReference(reference, in: &state)
+        }
+    }
+
+    /// Discard the saved reference only. Other playlists and the listener's audio stay intact.
+    func removeYandexReference(id: UUID) async throws {
+        try await mutateAwait { state in
+            state.yandexReferences?.removeAll { $0.id == id }
+            if state.yandexReferences?.isEmpty == true { state.yandexReferences = nil }
+        }
+    }
+
+    /// Invoke only on explicit confirmation. Match against the committed library at write time.
+    /// Check the exact preview when supplied rather than silently accepting changed matches.
+    func createLocalPlaylist(from reference: YandexPlaylistReference, expectedTrackIDs: [UUID]? = nil) async throws {
+        try await mutateAwait { state in
+            guard YandexPlaylistImport.isCanonicalReference(reference) else { throw YandexImportError.invalidReference }
+            let ids = YandexPlaylistImport.match(reference.tracks, library: state.tracks).matchedTrackIDs
+            if let expectedTrackIDs, ids != expectedTrackIDs { throw YandexImportError.libraryChanged }
+            guard !ids.isEmpty else { throw YandexImportError.noMatches }
+            try Self.upsertYandexReference(reference, in: &state)
+            // Confirming the same import twice should not duplicate it. Never overwrite an
+            // independently edited playlist that happens to have the same title.
+            if !state.playlists.contains(where: { $0.name == reference.title && $0.trackIDs == ids }) {
+                state.playlists.append(Playlist(name: reference.title, trackIDs: ids))
+            }
+        }
+    }
+
+    private static func upsertYandexReference(_ item: YandexPlaylistReference, in state: inout LibrarySnapshot) throws {
+        guard YandexPlaylistImport.isCanonicalReference(item) else { throw YandexImportError.invalidReference }
+        var references = state.yandexReferences ?? []
+        if let old = references.first(where: { $0.id == item.id }), old.url != item.url {
+            throw YandexImportError.invalidReference
+        }
+        if let i = references.firstIndex(where: { $0.url == item.url }) {
+            // A second link-only share should not erase track names saved with an earlier paste.
+            let tracks = item.tracks.isEmpty ? references[i].tracks : item.tracks
+            references[i] = YandexPlaylistReference(id: references[i].id, title: item.title,
+                                                     url: item.url, tracks: tracks)
+        } else {
+            references.append(item)
+        }
+        state.yandexReferences = references
     }
 
     func savePlaylistName(id: UUID, name: String) async throws {

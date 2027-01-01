@@ -106,6 +106,13 @@ public actor LibraryRepository {
               Set(library.queue.entries.map(\.id)).count == library.queue.entries.count else {
             throw LibraryRepositoryError.inconsistentSnapshot
         }
+        if let references = library.yandexReferences {
+            guard Set(references.map(\.id)).count == references.count,
+                  Set(references.map { $0.url.absoluteString }).count == references.count,
+                  references.allSatisfy(YandexPlaylistImport.isCanonicalReference) else {
+                throw LibraryRepositoryError.inconsistentSnapshot
+            }
+        }
         for track in library.tracks {
             guard track.duration.isFinite, track.duration >= 0 else {
                 throw LibraryRepositoryError.inconsistentSnapshot

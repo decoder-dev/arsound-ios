@@ -1,4 +1,6 @@
 import ArsoundCore
+import AVFoundation
+import CoreMedia
 import Foundation
 import SwiftUI
 
@@ -128,6 +130,124 @@ struct TrackRow: View {
     }
 }
 
+/// Source properties only. A container extension or an audio route cannot identify the encoding.
+struct LocalAudioQuality: Sendable {
+    let codec: String
+    let sampleRate: Double?
+    let channels: UInt32?
+    let pcmBitDepth: UInt32?
+    let estimatedBitsPerSecond: Double?
+
+    enum InspectionError: Error { case nonLocalURL, unavailable }
+
+    static func inspect(_ url: URL) async throws -> Self {
+        guard url.isFileURL, (url.host ?? "").isEmpty || url.host == "localhost" else {
+            throw InspectionError.nonLocalURL
+        }
+        try Task.checkCancellation()
+        // Use the importer's own reference policy: a local container cannot point us at a server.
+        let asset = LocalImporter.asset(for: url)
+        guard !(try await asset.load(.hasProtectedContent)) else { throw InspectionError.unavailable }
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        guard let track = tracks.first else { throw InspectionError.unavailable }
+        let rate = try? await track.load(.estimatedDataRate)
+        let descriptions = try await track.load(.formatDescriptions)
+        try Task.checkCancellation()
+        guard let description = descriptions.first else { throw InspectionError.unavailable }
+        let subType = CMFormatDescriptionGetMediaSubType(description)
+        let stream = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee
+        let hz = stream?.mSampleRate
+        let channels = stream?.mChannelsPerFrame
+        let bits = stream?.mBitsPerChannel
+        let fourCC = (0..<4).map { UInt8(truncatingIfNeeded: subType >> ((3 - $0) * 8)) }
+        let code = String(decoding: fourCC, as: UTF8.self)
+        let name: String
+        switch code {
+        case "lpcm": name = "PCM"
+        case "alac": name = "ALAC"
+        case "flac": name = "FLAC"
+        case "aac ": name = "AAC"
+        case "aach": name = "HE-AAC"
+        case "aacp": name = "HE-AAC v2"
+        case ".mp3": name = "MP3"
+        case "opus": name = "Opus"
+        case "ac-3": name = "AC-3"
+        case "ec-3": name = "E-AC-3"
+        default:
+            // Some subtype identifiers aren't printable ASCII. Keep the actual value, not a guess.
+            name = fourCC.allSatisfy { (0x20...0x7e).contains($0) } && !code.trimmingCharacters(in: .whitespaces).isEmpty
+                ? code.trimmingCharacters(in: .whitespaces) : String(format: "0x%08X", subType)
+        }
+        return Self(
+            codec: name,
+            sampleRate: hz.flatMap { $0.isFinite && $0 > 0 ? $0 : nil },
+            channels: channels.flatMap { $0 > 0 ? $0 : nil },
+            pcmBitDepth: bits.flatMap { code == "lpcm" && $0 > 0 ? $0 : nil },
+            estimatedBitsPerSecond: rate.flatMap { $0.isFinite && $0 > 0 ? Double($0) : nil }
+        )
+    }
+}
+
+private struct AudioFormatSection: View {
+    let trackID: UUID
+    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.locale) private var locale
+    @State private var state: LoadState = .loading
+
+    private enum LoadState { case loading, available(LocalAudioQuality), unavailable }
+
+    init(trackID: UUID) { self.trackID = trackID }
+
+    var body: some View {
+        Section {
+            switch state {
+            case .loading:
+                ProgressView("Reading audio details…")
+            case .unavailable:
+                Text("Audio details are unavailable for this file.").foregroundStyle(.secondary)
+            case .available(let quality):
+                LabeledContent("Codec") { Text(verbatim: quality.codec) }
+                if let hz = quality.sampleRate {
+                    LabeledContent("Sample Rate") {
+                        Text("\((hz / 1_000).formatted(.number.locale(locale).precision(.fractionLength(0...3)))) kHz")
+                    }
+                }
+                if let channels = quality.channels {
+                    LabeledContent("Channels") { Text(channels, format: .number) }
+                }
+                if let bits = quality.pcmBitDepth {
+                    LabeledContent("Bit Depth (bits)") { Text(bits, format: .number) }
+                }
+                if let rate = quality.estimatedBitsPerSecond {
+                    LabeledContent("Estimated Bitrate") {
+                        Text("\((rate / 1_000).formatted(.number.locale(locale).precision(.fractionLength(0...1)))) kbit/s")
+                    }
+                }
+            }
+        } header: {
+            Text("Audio Format")
+        } footer: {
+            if case .available = state {
+                Text("These values describe the file’s first audio stream, not the signal reaching your headphones.")
+            }
+        }
+        .task(id: trackID) {
+            state = .loading
+            do {
+                guard let track = library.track(id: trackID) else { throw LocalAudioQuality.InspectionError.unavailable }
+                let url = try await library.mediaURL(for: track)
+                let quality = try await LocalAudioQuality.inspect(url)
+                try Task.checkCancellation()
+                state = .available(quality)
+            } catch {
+                guard !Task.isCancelled else { return }
+                // A missing file must not block editing the library entry or reveal its private path.
+                state = .unavailable
+            }
+        }
+    }
+}
+
 private struct TrackMetadataEditor: View {
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
@@ -162,6 +282,7 @@ private struct TrackMetadataEditor: View {
                     LabeledContent("Artist") { TextField("Artist", text: $artist).accessibilityIdentifier("track.artist") }
                     LabeledContent("Album") { TextField("Album", text: $album).accessibilityIdentifier("track.album") }
                 } header: { Text("Track Info") } footer: { Text("Changes affect the copy in your library, not the original file.") }
+                AudioFormatSection(trackID: trackID)
             }
             .disabled(isSaving)
             .navigationTitle("Edit Track Info").navigationBarTitleDisplayMode(.inline)

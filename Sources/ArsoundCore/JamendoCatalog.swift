@@ -7,6 +7,7 @@ import FoundationNetworking
 public enum JamendoCatalogError: Error, Equatable, Sendable {
     case missingClientID
     case invalidClientID
+    case invalidTrackID
     case queryTooLong
     case invalidResponse
     case providerRejected(code: Int)
@@ -31,16 +32,35 @@ public struct JamendoCatalog {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return [] }
         guard term.utf8.count <= 1_024 else { throw JamendoCatalogError.queryTooLong }
-        return try await fetch(items: [.init(name: "search", value: term),
-                                       .init(name: "order", value: "relevance")])
+        return try await fetch(.tracks([.init(name: "search", value: term),
+                                        .init(name: "order", value: "relevance")]))
     }
 
     /// Jamendo's own weekly popularity ranking, not a local playback-history upload.
     public func trending() async throws -> [CatalogTrack] {
-        try await fetch(items: [.init(name: "order", value: "popularity_week")])
+        try await fetch(.tracks([.init(name: "order", value: "popularity_week")]))
     }
 
-    private func fetch(items: [URLQueryItem]) async throws -> [CatalogTrack] {
+    /// Ask Jamendo for recordings similar to a single explicitly selected Jamendo track.
+    /// Preserves the provider's similarity ranking, excluding the seed itself. Neither local
+    /// library data nor listening activity is needed. A track's remoteID is not its display ID.
+    public func similar(to trackID: String) async throws -> [CatalogTrack] {
+        guard Self.canonicalNumber(trackID) != nil else { throw JamendoCatalogError.invalidTrackID }
+        return try await fetch(.similar(trackID))
+    }
+
+    private enum Endpoint {
+        case tracks([URLQueryItem])
+        case similar(String)
+    }
+
+    private static func canonicalNumber(_ id: String) -> UInt64? {
+        guard id.utf8.count <= 20, let number = UInt64(id), number > 0, String(number) == id
+        else { return nil }
+        return number
+    }
+
+    private func fetch(_ endpoint: Endpoint) async throws -> [CatalogTrack] {
         guard !clientID.isEmpty else { throw JamendoCatalogError.missingClientID }
         guard clientID.utf8.count <= 128,
               clientID.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0)
@@ -50,12 +70,23 @@ public struct JamendoCatalog {
         var components = URLComponents()
         components.scheme = "https"
         components.host = "api.jamendo.com"
-        components.path = "/v3.0/tracks/"
-        components.queryItems = [.init(name: "client_id", value: clientID),
-                                 .init(name: "format", value: "json"),
-                                 .init(name: "limit", value: String(Self.limit)),
-                                 // The API otherwise silently omits all singles.
-                                 .init(name: "type", value: "single albumtrack")] + items
+        var items: [URLQueryItem] = [.init(name: "client_id", value: clientID),
+                                     .init(name: "format", value: "json"),
+                                     .init(name: "limit", value: String(Self.limit))]
+        var seen = Set<String>()
+        switch endpoint {
+        case .tracks(let filters):
+            components.path = "/v3.0/tracks/"
+            // The tracks endpoint otherwise silently omits singles. This parameter is
+            // not defined for /tracks/similar, which already returns relevance order.
+            items.append(.init(name: "type", value: "single albumtrack"))
+            items += filters
+        case .similar(let seed):
+            components.path = "/v3.0/tracks/similar/"
+            items.append(.init(name: "id", value: seed))
+            seen.insert(seed)
+        }
+        components.queryItems = items
         // Preserve literal + in search terms on form-style query parsers.
         components.percentEncodedQuery = components.percentEncodedQuery?
             .replacingOccurrences(of: "+", with: "%2B")
@@ -64,7 +95,14 @@ public struct JamendoCatalog {
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         try Task.checkCancellation()
-        let data = try await http.data(for: request)
+        let data: Data
+        do {
+            data = try await http.data(for: request)
+        } catch let error as URLError {
+            if Task.isCancelled || error.code == .cancelled { throw CancellationError() }
+            // A URLSession error can include the full failing URL and client_id in userInfo.
+            throw URLError(error.code)
+        }
         try Task.checkCancellation()
 
         // Jamendo can return HTTP 200 with a business error in headers.code/status.
@@ -75,10 +113,10 @@ public struct JamendoCatalog {
             throw JamendoCatalogError.providerRejected(code: envelope.headers.code)
         }
         guard let results = envelope.results else { throw JamendoCatalogError.invalidResponse }
-        var seen = Set<String>(), tracks: [CatalogTrack] = []
+        var tracks: [CatalogTrack] = []
         for element in results {
-            guard let row = element.row, let number = UInt64(row.id), number > 0,
-                  String(number) == row.id, let title = Self.displayText(row.name),
+            guard let row = element.row, let number = Self.canonicalNumber(row.id),
+                  let title = Self.displayText(row.name),
                   let artist = Self.displayText(row.artist_name), seen.insert(row.id).inserted,
                   // Generate the documented /track/<id> page with a fixed authority instead
                   // of forwarding URLs from a response (including shareurl and shorturl).
@@ -89,6 +127,7 @@ public struct JamendoCatalog {
                                        artist: artist, pageURL: page, duration: duration))
             if tracks.count == Self.limit { break }
         }
+        try Task.checkCancellation()
         return tracks
     }
 

@@ -47,6 +47,7 @@ jobs:
           out = pathlib.Path('ci-core-evidence')
           cases = re.findall(r"^Test Case '([^']+)' passed \(", (out/'core-tests.log').read_text(), re.M)
           assert cases, 'No portable XCTest case passed'
+          assert not re.search(r"^Test Case .* skipped", (out/'core-tests.log').read_text(), re.M), 'Skipped portable XCTest case'
           (out/'summary.json').write_text(json.dumps({'commit':os.environ['SOURCE_SHA'], 'passed':cases}, indent=2)+'\n')
           print(f'{len(cases)} passing portable XCTest cases')
           PY
@@ -148,7 +149,7 @@ jobs:
           import json, pathlib, sys
           root = pathlib.Path(sys.argv[1])
           summary = json.loads((root / 'test-summary.json').read_text())
-          assert summary['passedTests'] > 0 and summary['failedTests'] == 0, summary
+          assert summary['passedTests'] > 0 and summary['failedTests'] == 0 and summary['skippedTests'] == 0 and summary['expectedFailures'] == 0, summary
           tree = json.loads((root / 'test-tree.json').read_text())
           def nodes(item):
               if isinstance(item, dict):
@@ -163,6 +164,30 @@ jobs:
           assert pictures, 'UI tests did not attach any screenshot; inspect the retained result'
           print(f"{summary['passedTests']} passing native tests; {len(pictures)} screenshot(s)")
           PY
+      - name: Package the exact tested unsigned device build
+        if: success()
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/ReleaseBuild/Build/Products/Release-iphoneos/Arsound.app"
+          stage="$RUNNER_TEMP/ipa-stage"
+          out="$RUNNER_TEMP/ipa"
+          mkdir -p "$stage/Payload" "$out"
+          test -x "$app/Arsound"
+          xcrun lipo "$app/Arsound" -verify_arch arm64
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = dev.decoder.arsound
+          ditto "$app" "$stage/Payload/Arsound.app"
+          (cd "$stage" && /usr/bin/zip -q -r -y "$out/Arsound-iOS-unsigned.ipa" Payload)
+          unzip -tq "$out/Arsound-iOS-unsigned.ipa"
+          (cd "$out" && shasum -a 256 Arsound-iOS-unsigned.ipa > SHA256SUMS.txt)
+          printf '%s\n' "$SOURCE_SHA" > "$out/source-commit.txt"
+      - name: Preserve unsigned IPA candidate
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-ipa-${{ env.SOURCE_SHA }}
+          path: ${{ runner.temp }}/ipa/
+          if-no-files-found: error
+          retention-days: 14
       - name: Preserve diagnostics and the complete xcresult for this commit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -173,3 +198,69 @@ jobs:
             !${{ runner.temp }}/evidence/Arsound.xcresult/
           if-no-files-found: warn
           retention-days: 14
+
+  # Only the explicit release marker on main authorizes publication. Both exact
+  # commit test jobs must be green; routine pushes can never create a release.
+  publish-v1:
+    name: Publish reviewed Arsound v1.0.0
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Arsound v1.0.0'
+    needs: [portable-core, iphone]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: v1.0.0
+    steps:
+      - name: Download and verify the exact tested IPA
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/package"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "unsigned-ipa-$SOURCE_SHA" --dir "$RUNNER_TEMP/package"
+          cd "$RUNNER_TEMP/package"
+          test "$(cat source-commit.txt)" = "$SOURCE_SHA"
+          sha256sum --check SHA256SUMS.txt
+          unzip -tq Arsound-iOS-unsigned.ipa
+          python3 - <<'PY'
+          import zipfile, plistlib
+          with zipfile.ZipFile("Arsound-iOS-unsigned.ipa") as z:
+              files = set(z.namelist())
+              assert "Payload/Arsound.app/Arsound" in files
+              info = plistlib.loads(z.read("Payload/Arsound.app/Info.plist"))
+              assert info["CFBundleIdentifier"] == "dev.decoder.arsound"
+              assert info["CFBundleShortVersionString"] in ("1.0", "1.0.0")
+          PY
+      - name: Publish once, never overwrite a release
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/package"
+          # The CLI creates a tag pointing to the tested commit, not a moving branch.
+          # Fail safely rather than replace any existing tag or release.
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+             gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Target release or tag already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          First native iOS release. Local library, queue, playlists, My Wave,
+          online metadata discovery with automatic catalog selection, Yandex Music
+          reference/track-list import and English/Russian localization.
+
+          **IPA is unsigned**: sign it using your own authorized Apple signing identity
+          or compatible sideloading workflow before installing. This is not an
+          App Store release. No remote music is embedded, downloaded or played by the
+          app. Online tracks open official provider pages; Jamendo needs a developer
+          client ID. Yandex references accept a public link and user-pasted metadata.
+
+          The exact commit passed portable Swift, generic device Release compilation,
+          hosted integration and iPhone simulator UI tests. Physical-device installation
+          and playback are not asserted by CI.
+          NOTES
+          printf '\nSource commit: %s\nCI: %s/%s/actions/runs/%s\n' \
+            "$SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> notes.md
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+            --title "Arsound iOS 1.0.0" --notes-file notes.md \
+            Arsound-iOS-unsigned.ipa SHA256SUMS.txt source-commit.txt

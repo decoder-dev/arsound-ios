@@ -7,13 +7,24 @@ import XCTest
 
 private actor JamendoFixtureHTTP: CatalogHTTPClient {
     private let bytes: Data
+    private let cancelBeforeReturn: Bool
     private(set) var requests = [URLRequest]()
 
-    init(json: String) { bytes = Data(json.utf8) }
+    init(json: String, cancelBeforeReturn: Bool = false) {
+        bytes = Data(json.utf8)
+        self.cancelBeforeReturn = cancelBeforeReturn
+    }
 
     func data(for request: URLRequest) async throws -> Data {
         requests.append(request)
+        if cancelBeforeReturn { withUnsafeCurrentTask { $0?.cancel() } }
         return bytes
+    }
+}
+
+private struct OfflineJamendoHTTP: CatalogHTTPClient {
+    func data(for request: URLRequest) async throws -> Data {
+        throw URLError(.notConnectedToInternet, userInfo: ["RequestURLForTest": request.url?.absoluteString ?? ""])
     }
 }
 
@@ -65,6 +76,91 @@ final class JamendoCatalogTests: XCTestCase {
         let params = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         XCTAssertEqual(Set(params.map(\.name)), ["client_id","format","limit","type","order"])
         XCTAssertEqual(params.first(where: { $0.name == "order" })?.value, "popularity_week")
+    }
+
+    func testSimilarUsesOnlySelectedIDAndReturnsDistinctRankedMetadata() async throws {
+        let more = (10...40).map {
+            #"{"id":""# + String($0) + #"","name":"Other recording","artist_name":"Other artist"}"#
+        }.joined(separator: ",")
+        let http = JamendoFixtureHTTP(json: body("""
+        {"id":"42","name":"The seed","artist_name":"Local"},
+        {"id":"8","name":"First match","artist_name":"First artist","score":0.97,"audio":"https://unrelated.invalid/x"},
+        {"id":"08","name":"Noncanonical","artist_name":"Invalid"},
+        {"id":"2","name":"Second match","artist_name":"Second artist","score":0.81,"shareurl":"https://unrelated.invalid/y"},
+        {"id":"8","name":"Duplicate","artist_name":"First artist"},
+        """ + more))
+        let output = try await JamendoCatalog(clientID: "user_app", http: http).similar(to: "42")
+        XCTAssertEqual(output.map(\.remoteID), ["8", "2"] + (10...32).map { String($0) })
+        XCTAssertEqual(output.prefix(2).map(\.title), ["First match", "Second match"])
+        XCTAssertTrue(output.allSatisfy {
+            $0.source == .jamendo && $0.hasValidPage && $0.pageURL.absoluteString == "https://www.jamendo.com/track/" + $0.remoteID
+        })
+
+        let requests = await http.requests
+        XCTAssertEqual(requests.count, 1, "Never follow provider-supplied media or share URLs")
+        let request = try XCTUnwrap(requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+        let url = try XCTUnwrap(request.url)
+        let components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        XCTAssertTrue(URLSessionCatalogHTTPClient.isMetadataEndpoint(url))
+        XCTAssertEqual(components.scheme, "https")
+        XCTAssertEqual(components.host, "api.jamendo.com")
+        XCTAssertEqual(components.percentEncodedPath, "/v3.0/tracks/similar/")
+        let fields = (components.queryItems ?? []).map { $0.name + "=" + ($0.value ?? "") }.sorted()
+        XCTAssertEqual(fields, ["client_id=user_app", "format=json", "id=42", "limit=25"])
+    }
+
+    func testSimilarRejectsNoncanonicalIDAndRequiresOwnClientIDBeforeRequest() async throws {
+        let http = JamendoFixtureHTTP(json: body(""))
+        let provider = JamendoCatalog(clientID: "configured", http: http)
+        for id in ["", "0", "01", "+1", "-1", " 1", "１", "1.0", "1&limit=3", "jamendo:12",
+                   "18446744073709551616", String(repeating: "1", count: 1000)] {
+            do {
+                _ = try await provider.similar(to: id)
+                XCTFail("Expected invalidTrackID")
+            } catch { XCTAssertEqual(error as? JamendoCatalogError, .invalidTrackID) }
+        }
+        let invalidClients: [(String, JamendoCatalogError)] = [("", .missingClientID), ("?bad", .invalidClientID)]
+        for (clientID, expected) in invalidClients {
+            do {
+                _ = try await JamendoCatalog(clientID: clientID, http: http).similar(to: "1")
+                XCTFail("No shared or fallback credentials")
+            } catch { XCTAssertEqual(error as? JamendoCatalogError, expected) }
+        }
+        let requests = await http.requests
+        XCTAssertTrue(requests.isEmpty)
+    }
+
+    func testSimilarHonoursCancellationAndRedactsTransportErrorURL() async throws {
+        let http = JamendoFixtureHTTP(json: body(""))
+        let preCancelled = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await JamendoCatalog(clientID: "fixture", http: http).similar(to: "7")
+        }
+        do {
+            _ = try await preCancelled.value
+            XCTFail("A cancelled request must not be sent")
+        } catch { XCTAssertTrue(error is CancellationError) }
+        let requests = await http.requests
+        XCTAssertTrue(requests.isEmpty)
+
+        let cancellingHTTP = JamendoFixtureHTTP(json: body(""), cancelBeforeReturn: true)
+        let cancelledInFlight = Task {
+            try await JamendoCatalog(clientID: "fixture", http: cancellingHTTP).similar(to: "7")
+        }
+        do {
+            _ = try await cancelledInFlight.value
+            XCTFail("Do not display stale results after cancellation")
+        } catch { XCTAssertTrue(error is CancellationError) }
+        do {
+            _ = try await JamendoCatalog(clientID: "fixture", http: OfflineJamendoHTTP()).similar(to: "7")
+            XCTFail("Offline request should fail")
+        } catch {
+            XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet)
+            XCTAssertNil((error as NSError).userInfo["RequestURLForTest"])
+        }
     }
 
     func testSkipsBadRowsAndPreventsLinkInjectionWithoutDroppingGoodRows() async throws {

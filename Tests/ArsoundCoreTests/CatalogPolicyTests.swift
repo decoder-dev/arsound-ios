@@ -20,6 +20,7 @@ final class CatalogPolicyTests: XCTestCase {
         let valid = ["https://api.audius.co/v1/tracks/search?query=test",
                      "https://api.audius.co/v1/tracks/trending",
                      "https://api.jamendo.com/v3.0/tracks/?client_id=fixture",
+                     "https://api.jamendo.com/v3.0/tracks/similar/?id=123",
                      "https://api.listenbrainz.org/1/user/fixture/playlists/recommendations",
                      "https://api.listenbrainz.org/1/playlist/11111111-1111-4111-8111-111111111111"]
         for value in valid {
@@ -27,6 +28,9 @@ final class CatalogPolicyTests: XCTestCase {
         }
         for value in ["https://api.audius.co/v1/tracks/123/stream",
                       "https://api.jamendo.com/v3.0/tracks/file",
+                      "https://api.jamendo.com/v3.0/tracks/similar/file",
+                      "https://api.jamendo.com/v3.0/tracks/similar-more",
+                      "https://api.jamendo.com/v3.0/tracks%2Fsimilar/",
                       "https://api.listenbrainz.org/1/user/fixture/listens",
                       "https://api.audius.co.evil.example/v1/tracks/search",
                       "http://api.audius.co/v1/tracks/trending"] {

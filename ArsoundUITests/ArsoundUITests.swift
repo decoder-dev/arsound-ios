@@ -255,6 +255,11 @@ final class ArsoundUITests: XCTestCase {
         expect(app.tabBars.buttons["Плейлисты"], "localized playlists tab")
         expect(app.tabBars.buttons["Поиск"], "localized search tab")
         capture("07-russian-empty-library", app)
+        tap(app.tabBars.buttons["Настройки"], "localized settings")
+        let language = app.descendants(matching: .any).matching(identifier: "settings.language").firstMatch
+        expect(language, "native per-app language settings")
+        XCTAssertTrue(language.label.contains("Язык приложения") || app.staticTexts["Язык приложения"].exists)
+        capture("19-russian-language-settings", app)
     }
 
     // Passing these tests is not a physical audio, AirPlay/Bluetooth, lock-screen, interruption
@@ -381,6 +386,12 @@ final class ArsoundUITests: XCTestCase {
         let jamendo = expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch, "Jamendo metadata result")
         XCTAssertTrue(jamendo.label.contains("Jamendo Fixture") || app.staticTexts["Jamendo Fixture"].exists)
         capture("17-online-jamendo", app)
+        let similar = expect(app.buttons["catalog.similar.jamendo:1234"], "similar track action")
+        for _ in 0..<4 { if similar.isHittable { break }; app.swipeUp() }
+        tap(similar, "find related tracks")
+        expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1235").firstMatch, "provider similar result")
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch.exists)
+        capture("20-jamendo-similar", app)
         tap(app.navigationBars.firstMatch.buttons.firstMatch, "return to source list")
         tap(app.buttons["discovery.listenbrainz"], "ListenBrainz source")
         let load = expect(app.buttons["listenbrainz.load"], "recommendation action")
@@ -397,8 +408,91 @@ final class ArsoundUITests: XCTestCase {
         XCTAssertEqual(query.value as? String, "Fixture Artist Recommendation Fixture")
         XCTAssertFalse(app.staticTexts["Catalog Fixture"].exists)
         tap(app.buttons["catalog.search"], "explicit follow-up search")
-        expect(app.descendants(matching: .any).matching(identifier: "catalog.track.audius:F1xture").firstMatch, "catalog result after follow-up")
+        expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch, "automatic result after follow-up using session Client ID")
         XCTAssertFalse(app.buttons["player.open"].exists)
+    }
+
+
+    @MainActor
+    func testAutomaticDiscoveryFallsBackAndDoesNotMaskDenial() {
+        let app = launch(catalog: true)
+        tap(app.tabBars.buttons["Search"], "Search tab")
+        tap(app.buttons["search.online"], "online discovery")
+        tap(app.buttons["discovery.auto"], "automatic catalog")
+        let client = expect(app.secureTextFields["catalog.clientID"], "optional Jamendo ID")
+        tap(client, "configure synthetic Jamendo ID")
+        client.typeText("fixture")
+        let field = expect(app.textFields["catalog.query"], "automatic query")
+        tap(field, "enter a query with simulated Jamendo denial")
+        field.typeText("denied")
+        let search = expect(app.buttons["catalog.search"], "explicit automatic search")
+        for _ in 0..<3 { if search.isHittable { break }; app.swipeUp() }
+        tap(search, "submit automatic search")
+        expect(app.descendants(matching: .any).matching(identifier: "catalog.track.audius:F1xture").firstMatch, "Audius fallback after Jamendo denial")
+        expect(app.staticTexts["Switched to an available catalog."], "visible fallback status")
+        XCTAssertFalse(app.buttons["player.open"].exists)
+        capture("21-automatic-fallback", app)
+        tap(app.navigationBars.firstMatch.buttons.firstMatch, "return to sources")
+        tap(app.buttons["discovery.audius"], "direct Audius source")
+        let denied = expect(app.textFields["catalog.query"], "direct query")
+        tap(denied, "enter simulated Audius denial")
+        denied.typeText("all-denied")
+        tap(app.buttons["catalog.search"], "submit denied request")
+        expect(app.staticTexts["Provider Denied Access. Try Another Catalog."], "denial is not empty search")
+        expect(app.buttons["catalog.tryJamendo"], "alternate provider route")
+    }
+
+    @MainActor
+    func testYandexReferenceImportCreatesOnlyMatchedLocalPlaylistAndPersists() {
+        let run = UUID(), app = launch(runID: run, seed: true)
+        let more = expect(buttons(app, prefix: "track.more.").firstMatch, "local fixture menu")
+        tap(more, "local fixture menu")
+        tap(app.buttons["Edit Track Info"], "edit metadata")
+        let audioFormat = expect(app.staticTexts["Audio Format"], "real local audio format")
+        XCTAssertTrue(audioFormat.exists)
+        capture("25-local-audio-quality", app)
+        let artist = expect(app.textFields["track.artist"], "artist field")
+        tap(artist, "enter local fixture artist")
+        artist.typeText("Fixture Artist")
+        tap(app.buttons["track.save"], "save artist")
+        let row = expect(buttons(app, prefix: "track.play.").firstMatch, "owned local fixture")
+        wait(row, NSPredicate(format: "value CONTAINS %@", "Fixture Artist"), "artist saved before matching")
+        tap(app.tabBars.buttons["Playlists"], "Playlists tab")
+        tap(app.buttons["playlists.yandex"], "Yandex import")
+        tap(app.buttons["yandex.add"], "add reference")
+        let address = expect(app.descendants(matching: .any).matching(identifier: "yandex.url").firstMatch, "public link field")
+        tap(address, "paste synthetic liked playlist link")
+        address.typeText("https://music.yandex.ru/playlists/lk.11111111-1111-4111-8111-111111111111?ref_id=22222222-2222-4222-8222-222222222222&utm_medium=copy_link")
+        let tracks = expect(app.textViews["yandex.tracks"], "pasted track names")
+        for _ in 0..<3 { if tracks.isHittable { break }; app.swipeUp() }
+        tap(tracks, "enter metadata")
+        tracks.typeText("Fixture Artist - Silent Fixture\nUnknown Artist - Missing Track")
+        tap(app.buttons["yandex.previewToolbar"], "preview matches")
+        let matched = expect(app.descendants(matching: .any).matching(identifier: "yandex.matched").firstMatch, "local match report")
+        XCTAssertTrue(matched.label.contains("1") || matched.value as? String == "1" || app.staticTexts["1"].exists)
+        let create = expect(app.buttons["yandex.createLocal"], "create from one local match")
+        for _ in 0..<5 { if create.isHittable { break }; app.swipeUp() }
+        capture("22-yandex-matching-preview", app)
+        tap(create, "create reviewed playlist")
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Create Local Playlist", "yandex.createLocal")).firstMatch
+        tap(confirm, "confirm matched copy")
+        let reference = expect(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "yandex.reference.")).firstMatch, "saved reference")
+        capture("23-yandex-saved-reference", app)
+        tap(reference, "saved reference details")
+        expect(app.descendants(matching: .any).matching(identifier: "yandex.openOriginal").firstMatch, "original page link")
+        XCTAssertFalse(app.buttons["player.open"].exists)
+        app.terminate()
+
+        let restored = launch(runID: run, reset: false)
+        tap(restored.tabBars.buttons["Playlists"], "restored Playlists")
+        let playlist = expect(buttons(restored, prefix: "playlists.open.").firstMatch, "restored matched playlist")
+        tap(playlist, "open resulting local playlist")
+        XCTAssertEqual(buttons(restored, prefix: "track.play.").count, 1)
+        XCTAssertEqual(buttons(restored, prefix: "track.play.").firstMatch.label, title)
+        tap(restored.tabBars.buttons["My Wave"], "wave tab")
+        tap(restored.buttons["wave.settings"], "wave settings")
+        expect(restored.switches["wave.yandexLikes"], "opt-in imported likes preference")
+        capture("24-wave-liked-preference", restored)
     }
 
 }

@@ -81,7 +81,9 @@ final class PlaybackController: ObservableObject {
 
     /// One finite locally ranked wave. A new wave intentionally replaces manual queue contents.
     func startWave(seed: UUID? = nil, startingTrack: UUID? = nil) {
-        let tracks = store.wave.recommendations(tracks: store.tracks, seed: seed)
+        let wave = store.wave
+        let tracks = wave.recommendations(tracks: store.tracks, seed: seed,
+                                         likedReferences: wave.likedSeeds(from: store.yandexReferences))
         guard !tracks.isEmpty else { return }
         let index = startingTrack.flatMap { id in tracks.firstIndex { $0.id == id } } ?? 0
         finishListening(skipped: true)

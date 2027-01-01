@@ -97,7 +97,11 @@ public final class URLSessionCatalogHTTPClient: CatalogHTTPClient, @unchecked Se
         guard url.scheme == "https", url.user == nil, url.password == nil, url.port == nil else { return false }
         switch url.host {
         case "api.audius.co": return ["/v1/tracks/search", "/v1/tracks/trending"].contains(url.path)
-        case "api.jamendo.com": return ["/v3.0/tracks", "/v3.0/tracks/"].contains(url.path)
+        case "api.jamendo.com":
+            guard let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath else {
+                return false
+            }
+            return ["/v3.0/tracks", "/v3.0/tracks/", "/v3.0/tracks/similar", "/v3.0/tracks/similar/"].contains(path)
         case "api.listenbrainz.org":
             let parts = url.path.split(separator: "/")
             if parts.count == 3 && parts[0] == "1" && parts[1] == "playlist" {

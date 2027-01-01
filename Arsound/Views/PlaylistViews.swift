@@ -60,6 +60,12 @@ struct PlaylistsView: View {
         }
         .navigationTitle("Playlists")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink { YandexImportView() } label: {
+                    Image(systemName: "square.and.arrow.down").accessibilityLabel("Import from Yandex Music")
+                }
+                .accessibilityIdentifier("playlists.yandex")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { editor = .new } label: { Label("New Playlist", systemImage: "plus") }
                     .disabled(library.isLoading).accessibilityIdentifier("playlists.new")
@@ -365,5 +371,294 @@ struct AddTrackToPlaylistView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - User-provided Yandex playlist reference and local metadata matching
+@MainActor
+private struct YandexImportView: View {
+    @EnvironmentObject private var library: LibraryStore
+    @State private var showsEditor = false
+    @State private var deleting: YandexPlaylistReference?
+    @State private var failure = false
+
+    var body: some View {
+        List {
+            Section {
+                Button("Add Playlist Reference", systemImage: "plus") { showsEditor = true }
+                    .accessibilityIdentifier("yandex.add")
+            } footer: {
+                Text("Save a public Yandex Music playlist link and optionally paste its track list. Arsound matches names against your own imported files; it does not fetch Yandex audio or read private playlists.")
+            }
+            if library.yandexReferences.isEmpty {
+                Section { Text("No Saved References").foregroundStyle(.secondary) }
+            } else {
+                Section("Saved References") {
+                    ForEach(library.yandexReferences) { reference in
+                        NavigationLink { YandexReferenceDetail(reference: reference) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: reference.title).font(.headline)
+                                if reference.tracks.isEmpty { Text("Link Only").font(.subheadline).foregroundStyle(.secondary) }
+                                else { numberOfTracks(reference.tracks.count).font(.subheadline).foregroundStyle(.secondary) }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("yandex.reference.\(reference.id.uuidString)")
+                        .swipeActions(allowsFullSwipe: false) {
+                            Button("Delete", role: .destructive) { deleting = reference }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Import from Yandex Music")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showsEditor) { YandexReferenceEditor() }
+        .confirmationDialog("Remove Saved Reference?", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
+        ), titleVisibility: .visible, presenting: deleting) { reference in
+            Button("Remove", role: .destructive) {
+                Task {
+                    do { try await library.removeYandexReference(id: reference.id) }
+                    catch { failure = true }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Local playlists and audio files are kept.")
+        }
+        .alert("Couldn’t Save Changes", isPresented: $failure) { Button("OK", role: .cancel) {} }
+    }
+}
+
+@MainActor
+private struct YandexReferenceEditor: View {
+    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = String(localized: "Yandex Music Playlist")
+    @State private var address = ""
+    @State private var trackText = ""
+    @State private var staged: YandexPlaylistReference?
+    @State private var previewError: LocalizedStringKey?
+    @State private var saving = false
+    @State private var confirmCreate = false
+    @State private var expected: [UUID] = []
+    @FocusState private var focused: Field?
+    private enum Field: Hashable { case name, url, tracks }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Playlist Name", text: $name)
+                        .focused($focused, equals: .name)
+                        .accessibilityIdentifier("yandex.name")
+                    TextField("Public Yandex Music URL", text: $address, axis: .vertical)
+                        .keyboardType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .focused($focused, equals: .url)
+                        .accessibilityIdentifier("yandex.url")
+                } footer: {
+                    Text("Paste the public link copied from Share in Yandex Music. The link alone does not provide the track list.")
+                }
+                Section {
+                    TextEditor(text: $trackText)
+                        .frame(minHeight: 100)
+                        .focused($focused, equals: .tracks)
+                        .accessibilityIdentifier("yandex.tracks")
+                    Button("Preview Import") { preview() }
+                        .disabled(saving || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("yandex.preview")
+                } header: {
+                    Text("Track List (Optional)")
+                } footer: {
+                    Text("Paste one artist — title per line. Only unambiguous exact matches from your local library will be added to a playlist.")
+                }
+                if let previewError {
+                    Section {
+                        Label(previewError, systemImage: "exclamationmark.circle").foregroundStyle(.primary)
+                    }
+                    .accessibilityIdentifier("yandex.error")
+                }
+                if let staged {
+                    let report = YandexPlaylistImport.match(staged.tracks, library: library.tracks)
+                    YandexMatchSections(reference: staged, report: report)
+                    Section {
+                        Button("Save Reference") { persist(staged, create: false) }
+                            .disabled(saving)
+                            .accessibilityIdentifier("yandex.saveReference")
+                        if !report.matchedTrackIDs.isEmpty {
+                            Button("Create Local Playlist") {
+                                expected = report.matchedTrackIDs
+                                confirmCreate = true
+                            }
+                            .disabled(saving)
+                            .accessibilityIdentifier("yandex.createLocal")
+                        }
+                    } footer: {
+                        Text("A saved reference is a link and your pasted metadata, not imported audio.")
+                    }
+                }
+            }
+            .navigationTitle("Add Playlist Reference")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Preview", action: preview)
+                        .disabled(saving || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("yandex.previewToolbar")
+                }
+            }
+            .disabled(saving)
+            .interactiveDismissDisabled(saving)
+            .onChange(of: name) { _, _ in invalidate() }
+            .onChange(of: address) { _, _ in invalidate() }
+            .onChange(of: trackText) { _, _ in invalidate() }
+            .confirmationDialog("Create Playlist From Matches?", isPresented: $confirmCreate, titleVisibility: .visible) {
+                Button("Create Local Playlist") {
+                    if let staged { persist(staged, create: true) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text("Only the reviewed matches already on this device will be included.") }
+        }
+    }
+
+    private func invalidate() { staged = nil; previewError = nil }
+
+    private func preview() {
+        focused = nil
+        do {
+            staged = try YandexPlaylistImport.makeReference(title: name, urlText: address, trackText: trackText)
+            previewError = nil
+        } catch {
+            staged = nil
+            previewError = yandexImportMessage(error)
+        }
+    }
+
+    private func persist(_ reference: YandexPlaylistReference, create: Bool) {
+        guard !saving else { return }
+        saving = true
+        let reviewed = expected
+        Task {
+            defer { saving = false }
+            do {
+                if create { try await library.createLocalPlaylist(from: reference, expectedTrackIDs: reviewed) }
+                else { try await library.saveYandexReference(reference) }
+                dismiss()
+            } catch { previewError = yandexImportMessage(error) }
+        }
+    }
+}
+
+@MainActor
+private struct YandexReferenceDetail: View {
+    @EnvironmentObject private var library: LibraryStore
+    let reference: YandexPlaylistReference
+    @State private var expected: [UUID] = []
+    @State private var confirmCreate = false
+    @State private var saving = false
+    @State private var success = false
+    @State private var failure: LocalizedStringKey?
+    @State private var jamendoClientID = ""
+
+    var body: some View {
+        let report = YandexPlaylistImport.match(reference.tracks, library: library.tracks)
+        List {
+            Section {
+                if YandexPlaylistImport.canonicalURL(reference.url.absoluteString) == reference.url {
+                    Link("Open Original Playlist", destination: reference.url)
+                        .accessibilityIdentifier("yandex.openOriginal")
+                }
+            } footer: { Text("Playback and the full online list stay on Yandex Music.") }
+            YandexMatchSections(reference: reference, report: report)
+            if !report.unmatched.isEmpty {
+                Section("Find Missing Tracks") {
+                    ForEach(Array(report.unmatched.enumerated()), id: \.offset) { _, track in
+                        NavigationLink {
+                            CatalogBrowseView(source: nil, clientID: $jamendoClientID, initialQuery: "\(track.artist) \(track.title)")
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(verbatim: track.title).font(.headline)
+                                Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+            if !report.matchedTrackIDs.isEmpty {
+                Section {
+                    Button("Create Local Playlist") { expected = report.matchedTrackIDs; confirmCreate = true }
+                        .disabled(saving)
+                        .accessibilityIdentifier("yandex.detail.createLocal")
+                }
+            }
+            if let failure { Section { Label(failure, systemImage: "exclamationmark.circle") } }
+        }
+        .navigationTitle(Text(verbatim: reference.title))
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Create Playlist From Matches?", isPresented: $confirmCreate, titleVisibility: .visible) {
+            Button("Create Local Playlist") {
+                saving = true
+                let reviewed = expected
+                Task {
+                    defer { saving = false }
+                    do { try await library.createLocalPlaylist(from: reference, expectedTrackIDs: reviewed); success = true }
+                    catch { failure = yandexImportMessage(error) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Only the reviewed matches already on this device will be included.") }
+        .alert("Playlist Saved", isPresented: $success) { Button("OK", role: .cancel) {} }
+    }
+}
+
+private struct YandexMatchSections: View {
+    let reference: YandexPlaylistReference
+    let report: YandexMatchReport
+    var body: some View {
+        Section("Import Preview") {
+            LabeledContent("Matched Local Tracks", value: report.matchedTrackIDs.count.formatted())
+                .accessibilityIdentifier("yandex.matched")
+            LabeledContent("Missing Tracks", value: report.unmatched.count.formatted())
+            LabeledContent("Ambiguous Matches", value: report.ambiguous.count.formatted())
+            if reference.tracks.isEmpty { Text("Link Only").foregroundStyle(.secondary) }
+        }
+        if !report.unmatched.isEmpty {
+            Section("Missing Tracks") {
+                ForEach(Array(report.unmatched.enumerated()), id: \.offset) { _, track in
+                    VStack(alignment: .leading) {
+                        Text(verbatim: track.title).font(.headline)
+                        Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        if !report.ambiguous.isEmpty {
+            Section("Ambiguous Matches") {
+                ForEach(Array(report.ambiguous.enumerated()), id: \.offset) { _, track in
+                    VStack(alignment: .leading) {
+                        Text(verbatim: track.title).font(.headline)
+                        Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+}
+
+private func yandexImportMessage(_ error: Error) -> LocalizedStringKey {
+    guard let issue = error as? YandexImportError else { return "Couldn’t Save Changes" }
+    switch issue {
+    case .invalidURL: return "Enter a Public Yandex Music Playlist Link."
+    case .invalidTitle: return "Enter a Valid Playlist Name."
+    case .invalidLine(let line): return "Check Artist and Title on Line \(line)."
+    case .tooManyTracks, .textTooLarge: return "The Track List Is Too Large."
+    case .noMatches: return "No Unambiguous Local Matches."
+    case .libraryChanged: return "The Library Changed. Review Matches Again."
+    case .invalidReference: return "Invalid Playlist Reference."
     }
 }

@@ -81,11 +81,14 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var bookmarks: [SoundCloudBookmark]
     public var wave: WaveState?
     public var isWaveQueue: Bool?
+    /// Absent in older v1 snapshots. An empty reference is a bookmark, not an imported playlist.
+    public var yandexReferences: [YandexPlaylistReference]?
 
     public init(schemaVersion: Int = LibrarySnapshot.currentSchemaVersion,
                 tracks: [Track] = [], playlists: [Playlist] = [],
                 queue: PlaybackQueue = PlaybackQueue(), position: Double = 0,
-                bookmarks: [SoundCloudBookmark] = [], wave: WaveState? = nil, isWaveQueue: Bool? = nil) {
+                bookmarks: [SoundCloudBookmark] = [], wave: WaveState? = nil, isWaveQueue: Bool? = nil,
+                yandexReferences: [YandexPlaylistReference]? = nil) {
         self.schemaVersion = schemaVersion
         self.tracks = tracks
         self.playlists = playlists
@@ -94,5 +97,6 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.bookmarks = bookmarks
         self.wave = wave
         self.isWaveQueue = isWaveQueue
+        self.yandexReferences = yandexReferences
     }
 }

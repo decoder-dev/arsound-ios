@@ -1,5 +1,6 @@
 import ArsoundCore
 import SwiftUI
+import UIKit
 
 @MainActor
 struct SettingsView: View {
@@ -17,6 +18,12 @@ struct SettingsView: View {
                     Text("Dark").tag("dark")
                 }
                 .accessibilityIdentifier("settings.appearance")
+                // iOS owns per-app language selection and reloads all localized resources.
+                Link(destination: URL(string: UIApplication.openSettingsURLString)!) {
+                    LabeledContent("App Language", value: Bundle.main.preferredLocalizations.first == "ru" ? "Русский" : "English")
+                }
+                .accessibilityHint("Opens iOS Settings to change the app language.")
+                .accessibilityIdentifier("settings.language")
             }
             Section("Your Library") {
                 LabeledContent("Tracks", value: library.tracks.count.formatted())

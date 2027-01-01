@@ -68,6 +68,56 @@ final class LocalImporterTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: media.path))
     }
 
+    @MainActor
+    func testYandexSaveAndConfirmedMatchAreIndependentDurableActions() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let repo = LibraryRepository(root: fixture.library)
+        let store = LibraryStore(repository: repo)
+        let url = "https://music.yandex.ru/users/test-listener/playlists/1031"
+        let bookmark = try YandexPlaylistImport.makeReference(title: "Test links", urlText: url)
+        try await store.saveYandexReference(bookmark)
+        XCTAssertTrue(store.tracks.isEmpty)
+        XCTAssertTrue(store.playlists.isEmpty)
+        XCTAssertEqual(store.yandexReferences, [bookmark])
+
+        let source = try YandexPlaylistImport.makeReference(title: "Test links", urlText: url,
+            trackText: "Маркер — Тихий тест\nOther Artist - Missing title")
+        do {
+            try await store.createLocalPlaylist(from: source)
+            XCTFail("Unmatched text is not playable media.")
+        } catch YandexImportError.noMatches {}
+        XCTAssertEqual(store.yandexReferences, [bookmark])
+
+        // Use an actual file imported through the local-file pipeline, not a catalog URL.
+        await store.importFiles([fixture.recording])
+        let local = try XCTUnwrap(store.tracks.first)
+        try await store.updateMetadata(trackID: local.id, title: "Тихий тест", artist: "Маркер", album: nil)
+        let files = try FileManager.default.contentsOfDirectory(atPath: repo.mediaDirectory.path)
+        do {
+            try await store.createLocalPlaylist(from: source, expectedTrackIDs: [])
+            XCTFail("A changed preview must be confirmed again.")
+        } catch YandexImportError.libraryChanged {}
+        XCTAssertTrue(store.playlists.isEmpty)
+        try await store.createLocalPlaylist(from: source, expectedTrackIDs: [local.id])
+        try await store.createLocalPlaylist(from: source, expectedTrackIDs: [local.id])
+        try await store.saveYandexReference(bookmark) // Re-saving a bare link must not erase text.
+        XCTAssertEqual(store.playlists.count, 1)
+        XCTAssertEqual(store.playlists.first?.trackIDs, [local.id])
+        XCTAssertEqual(store.yandexReferences.count, 1)
+        XCTAssertEqual(store.yandexReferences.first?.id, bookmark.id)
+        XCTAssertEqual(store.yandexReferences.first?.tracks, source.tracks) // keeps the unmatched title
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: repo.mediaDirectory.path), files)
+
+        let restored = LibraryStore(repository: LibraryRepository(root: fixture.library))
+        await restored.load()
+        XCTAssertEqual(restored.snapshot, store.snapshot)
+        try await restored.removeYandexReference(id: bookmark.id)
+        XCTAssertTrue(restored.yandexReferences.isEmpty)
+        XCTAssertEqual(restored.playlists.first?.trackIDs, [local.id])
+        XCTAssertEqual(restored.tracks.map(\.id), [local.id])
+    }
+
     func testSizeLimitAndLocalFilesOnly() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
