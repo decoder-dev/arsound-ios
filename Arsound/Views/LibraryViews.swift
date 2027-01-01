@@ -258,6 +258,14 @@ struct SearchView: View {
             }
         }
         .navigationTitle("Search")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { OnlineDiscoveryView() } label: {
+                    Image(systemName: "globe").accessibilityLabel("Online Discovery")
+                }
+                .accessibilityIdentifier("search.online")
+            }
+        }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Tracks, artists, or albums")
         .modifier(LocalAudioImporter(presented: $showImporter))
     }
@@ -578,3 +586,323 @@ struct ListeningHistoryView: View {
         .navigationTitle("Listening History")
     }
 }
+
+// MARK: - Official public discovery (separate from the imported music library)
+
+@MainActor
+private struct OnlineDiscoveryView: View {
+    var body: some View {
+        List {
+            Section {
+                NavigationLink { CatalogBrowseView(source: .audius) } label: {
+                    Label("Audius", systemImage: "waveform")
+                }
+                .accessibilityIdentifier("discovery.audius")
+                NavigationLink { CatalogBrowseView(source: .jamendo) } label: {
+                    Label("Jamendo", systemImage: "music.note.list")
+                }
+                .accessibilityIdentifier("discovery.jamendo")
+                NavigationLink { ListenBrainzView() } label: {
+                    Label("ListenBrainz", systemImage: "sparkles")
+                }
+                .accessibilityIdentifier("discovery.listenbrainz")
+            } header: {
+                Text("Online Sources")
+            } footer: {
+                Text("Search public catalogs and explore recommendations. Audio plays on the provider’s official page; imported files stay in your library.")
+            }
+        }
+        .navigationTitle("Online Discovery")
+    }
+}
+
+@MainActor
+private struct CatalogBrowseView: View {
+    let source: CatalogSource
+    @State private var query: String
+    @State private var clientID = ""
+    @State private var tracks: [CatalogTrack] = []
+    @State private var loading = false
+    @State private var completed = false
+    @State private var failure: LocalizedStringKey?
+    @State private var request: Task<Void, Never>?
+    @State private var generation = UUID()
+    private enum Field: Hashable { case client, query }
+    @FocusState private var focused: Field?
+
+    init(source: CatalogSource, initialQuery: String = "") {
+        self.source = source
+        _query = State(initialValue: initialQuery)
+    }
+
+    private var configured: Bool {
+        source == .audius || !clientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        Form {
+            if source == .jamendo {
+                Section {
+                    SecureField("Developer Client ID", text: $clientID)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .focused($focused, equals: .client)
+                        .accessibilityIdentifier("catalog.clientID")
+                    Link("Get a Jamendo Client ID", destination: URL(string: "https://devportal.jamendo.com/")!)
+                } footer: {
+                    Text("Use your own registered client ID. It is not saved or included in the app. Follow Jamendo’s non-commercial API terms.")
+                }
+            }
+
+            Section {
+                TextField("Track or Artist", text: $query)
+                    .focused($focused, equals: .query)
+                    .accessibilityIdentifier("catalog.query")
+                    .submitLabel(.search)
+                    .onSubmit { if canSearch { load(trending: false) } }
+                Button("Search Catalog") { load(trending: false) }
+                    .disabled(!canSearch)
+                    .accessibilityIdentifier("catalog.search")
+                Button("Trending Tracks") { load(trending: true) }
+                    .disabled(!configured || loading)
+                    .accessibilityIdentifier("catalog.trending")
+            } footer: {
+                Text("Only the search terms you submit are sent to this service. Playback opens its official page.")
+            }
+
+            if loading {
+                Section {
+                    ProgressView("Searching Catalog…")
+                    Button("Cancel") { stop() }
+                }
+            } else if let failure {
+                Section {
+                    Label(failure, systemImage: "exclamationmark.circle").foregroundStyle(.primary)
+                }
+                .accessibilityIdentifier("catalog.error")
+            } else if completed && tracks.isEmpty {
+                Section { Text("No Results").foregroundStyle(.secondary) }
+            } else if !tracks.isEmpty {
+                Section("Results") {
+                    ForEach(tracks) { track in
+                        if track.hasValidPage {
+                            Link(destination: track.pageURL) {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(verbatim: track.title).font(.headline).foregroundStyle(Color.primary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Label {
+                                        Text(verbatim: track.source.name)
+                                    } icon: { Image(systemName: "arrow.up.right.square").accessibilityHidden(true) }
+                                        .font(.subheadline)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            }
+                            .accessibilityHint("Opens the official provider page outside Arsound.")
+                            .accessibilityIdentifier("catalog.track.\(track.id)")
+                        }
+                    }
+                }
+            }
+            Section("Provider Information") {
+                if source == .audius {
+                    Link("Audius API Terms", destination: URL(string: "https://redirect.audius.co/documents/ApiTerms.pdf")!)
+                    Link("Audius Privacy Policy", destination: URL(string: "https://redirect.audius.co/documents/PrivacyPolicy.pdf")!)
+                } else {
+                    Link("Jamendo API Terms", destination: URL(string: "https://devportal.jamendo.com/api_terms_of_use")!)
+                    Link("Jamendo", destination: URL(string: "https://www.jamendo.com/")!)
+                }
+            }
+        }
+        .navigationTitle(Text(verbatim: source.name))
+        .onDisappear { stop(); tracks = []; completed = false; clientID = "" }
+    }
+
+    private var canSearch: Bool {
+        let clean = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return configured && !loading && !clean.isEmpty && clean.utf8.count <= 256
+    }
+
+    private func stop() {
+        request?.cancel()
+        request = nil
+        generation = UUID()
+        loading = false
+    }
+
+    private func load(trending: Bool) {
+        stop()
+        let submitted = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard configured, trending || (!submitted.isEmpty && submitted.utf8.count <= 256) else { return }
+        focused = nil
+        let currentID = generation
+        let key = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
+        loading = true
+        completed = false
+        failure = nil
+        tracks = []
+        request = Task {
+            do {
+                let found: [CatalogTrack]
+                let http = discoveryHTTP()
+                switch source {
+                case .audius:
+                    let client = AudiusCatalog(http: http)
+                    found = try await (trending ? client.trending() : client.search(submitted))
+                case .jamendo:
+                    let client = JamendoCatalog(clientID: key, http: http)
+                    found = try await (trending ? client.trending() : client.search(submitted))
+                }
+                guard !Task.isCancelled, generation == currentID else { return }
+                var seen = Set<String>()
+                tracks = found.filter { $0.hasValidPage && seen.insert($0.id).inserted }
+                completed = true
+            } catch {
+                guard !Task.isCancelled, generation == currentID else { return }
+                failure = discoveryError(error)
+            }
+            if generation == currentID { loading = false; request = nil }
+        }
+    }
+}
+
+@MainActor
+private struct ListenBrainzView: View {
+    @State private var username = ""
+    @State private var results: [ListenBrainzRecommendation] = []
+    @State private var loading = false
+    @State private var completed = false
+    @State private var failure: LocalizedStringKey?
+    @State private var request: Task<Void, Never>?
+    @State private var generation = UUID()
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("ListenBrainz Username", text: $username)
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .focused($focused)
+                    .accessibilityIdentifier("listenbrainz.username")
+                    .submitLabel(.search)
+                    .onSubmit { if canLoad { load() } }
+                Button("Find Recommendations") { load() }
+                    .disabled(!canLoad)
+                    .accessibilityIdentifier("listenbrainz.load")
+            } footer: {
+                Text("Enter a public ListenBrainz username. Arsound does not submit your library or listening history.")
+            }
+            if loading {
+                Section {
+                    ProgressView("Loading Recommendations…")
+                    Button("Cancel") { stop() }
+                }
+            } else if let failure {
+                Section { Label(failure, systemImage: "exclamationmark.circle") }
+            } else if completed && results.isEmpty {
+                Section {
+                    Text("No Recommendations Yet")
+                    Text("The public profile may not have enough listening history.").foregroundStyle(.secondary)
+                }
+            } else if !results.isEmpty {
+                Section("Recommended Tracks") {
+                    ForEach(results) { track in
+                        NavigationLink {
+                            CatalogBrowseView(source: .audius, initialQuery: "\(track.artist) \(track.title)")
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(verbatim: track.title).font(.headline)
+                                Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary)
+                                Text("Search on Audius").font(.caption).foregroundStyle(.tint)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityIdentifier("listenbrainz.result.\(track.id)")
+                    }
+                } footer: {
+                    Text("Suggestions are from ListenBrainz. Search results may not contain the exact same recording.")
+                }
+            }
+            Section("Provider Information") {
+                Link("ListenBrainz", destination: URL(string: "https://listenbrainz.org/")!)
+                Link("ListenBrainz Privacy", destination: URL(string: "https://metabrainz.org/gdpr")!)
+            }
+        }
+        .navigationTitle("ListenBrainz")
+        .onDisappear { stop() }
+    }
+
+    private var canLoad: Bool {
+        let clean = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !loading && !clean.isEmpty && clean.utf8.count <= 128
+    }
+
+    private func stop() { request?.cancel(); request = nil; generation = UUID(); loading = false }
+
+    private func load() {
+        guard canLoad else { return }
+        stop()
+        focused = false
+        let currentID = generation
+        let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        loading = true; completed = false; failure = nil; results = []
+        request = Task {
+            do {
+                let found = try await ListenBrainzRecommendations(http: discoveryHTTP()).recommendations(for: name)
+                guard !Task.isCancelled, generation == currentID else { return }
+                results = found
+                completed = true
+            } catch {
+                guard !Task.isCancelled, generation == currentID else { return }
+                failure = discoveryError(error)
+            }
+            if generation == currentID { loading = false; request = nil }
+        }
+    }
+}
+
+private func discoveryError(_ error: Error) -> LocalizedStringKey {
+    if (error as? CatalogHTTPError) == .rateLimited { return "Too Many Requests. Try Again Later." }
+    // Never display raw transport errors containing a search URL or developer ID.
+    return "Couldn’t Load Online Results. Check Your Connection and Settings."
+}
+
+private func discoveryHTTP() -> any CatalogHTTPClient {
+    #if DEBUG
+    let args = ProcessInfo.processInfo.arguments
+    if args.contains("-ui-testing") && args.contains("-catalog-fixtures") { return DiscoveryFixtureHTTP() }
+    #endif
+    return URLSessionCatalogHTTPClient()
+}
+
+#if DEBUG
+private struct DiscoveryFixtureHTTP: CatalogHTTPClient {
+    func data(for request: URLRequest) async throws -> Data {
+        guard let url = request.url else { throw CatalogHTTPError.invalidRequest }
+        // Synthetic metadata only. These pages are never opened in tests.
+        let json: String
+        switch url.host {
+        case "api.audius.co":
+            json = """
+            {"data":[{"id":"F1xture","title":"Catalog Fixture","duration":180,"permalink":"/fixture/catalog-fixture","user":{"name":"Fixture Artist","handle":"fixture"},"is_streamable":true,"is_available":true,"is_unlisted":false,"is_delete":false,"is_stream_gated":false,"is_download_gated":false}]}
+            """
+        case "api.jamendo.com":
+            json = """
+            {"headers":{"code":0,"status":"success"},"results":[{"id":"1234","name":"Jamendo Fixture","artist_name":"Fixture Artist","duration":120}]}
+            """
+        case "api.listenbrainz.org":
+            if url.path.contains("/playlists/recommendations") {
+                json = """
+                {"playlists":[{"playlist":{"identifier":"https://listenbrainz.org/playlist/11111111-1111-4111-8111-111111111111"}}]}
+                """
+            } else {
+                json = """
+                {"playlist":{"track":[{"title":"Recommendation Fixture","creator":"Fixture Artist","identifier":["https://musicbrainz.org/recording/22222222-2222-4222-8222-222222222222"]}]}}
+                """
+            }
+        default: throw CatalogHTTPError.invalidRequest
+        }
+        return Data(json.utf8)
+    }
+}
+#endif

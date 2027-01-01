@@ -47,13 +47,14 @@ struct SettingsView: View {
             Section("Privacy") {
                 Text("Arsound stores imported audio, lyrics and playlists on this device. It doesn’t upload your library or require an account.")
                 Text("Bookmarks open outside Arsound only when you choose one. They don’t add audio to your library.")
+                Text("Online Discovery sends only requests you submit to your selected provider. It does not upload local files or listening history.")
             }
             Section("About") {
                 LabeledContent("App", value: "Arsound")
                 if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                     LabeledContent("Version", value: version)
                 }
-                Text("An independent player for your own audio files. Not affiliated with SoundCloud.")
+                Text("An independent player for your own audio files and public music discovery. Not affiliated with online providers.")
                     .foregroundStyle(.secondary)
             }
         }

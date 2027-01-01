@@ -250,3 +250,37 @@
 "Imported File Storage" = "Хранилище импортированных файлов";
 "Unavailable library files: %lld" = "Недоступные файлы: %lld";
 "Calculating Storage…" = "Подсчёт хранилища…";
+
+/* Official online discovery */
+"Online Discovery" = "Онлайн-поиск";
+"Online Sources" = "Онлайн-источники";
+"Search public catalogs and explore recommendations. Audio plays on the provider’s official page; imported files stay in your library." = "Ищите музыку в открытых каталогах и изучайте рекомендации. Воспроизведение на официальной странице сервиса; импортированные файлы остаются в медиатеке.";
+"Developer Client ID" = "Client ID разработчика";
+"Get a Jamendo Client ID" = "Получить Client ID Jamendo";
+"Use your own registered client ID. It is not saved or included in the app. Follow Jamendo’s non-commercial API terms." = "Используйте собственный Client ID. Он не сохраняется и не встраивается в приложение. Соблюдайте условия некоммерческого API Jamendo.";
+"Track or Artist" = "Трек или исполнитель";
+"Search Catalog" = "Искать в каталоге";
+"Trending Tracks" = "Популярные треки";
+"Only the search terms you submit are sent to this service. Playback opens its official page." = "Сервису отправляются только запросы, которые вы вводите. Воспроизведение открывается на его официальной странице.";
+"Searching Catalog…" = "Поиск в каталоге…";
+"No Results" = "Ничего не найдено";
+"Results" = "Результаты";
+"Opens the official provider page outside Arsound." = "Открывает официальную страницу сервиса вне Arsound.";
+"Provider Information" = "Информация о сервисе";
+"Audius API Terms" = "Условия API Audius";
+"Audius Privacy Policy" = "Конфиденциальность Audius";
+"Jamendo API Terms" = "Условия API Jamendo";
+"ListenBrainz Username" = "Имя пользователя ListenBrainz";
+"Find Recommendations" = "Найти рекомендации";
+"Enter a public ListenBrainz username. Arsound does not submit your library or listening history." = "Введите имя публичного профиля ListenBrainz. Arsound не отправляет вашу медиатеку или историю прослушиваний.";
+"Loading Recommendations…" = "Загрузка рекомендаций…";
+"No Recommendations Yet" = "Рекомендаций пока нет";
+"The public profile may not have enough listening history." = "В публичном профиле может быть недостаточно прослушиваний.";
+"Search on Audius" = "Найти в Audius";
+"Suggestions are from ListenBrainz. Search results may not contain the exact same recording." = "Рекомендации предоставлены ListenBrainz. Результаты поиска могут не содержать точную запись.";
+"ListenBrainz Privacy" = "Конфиденциальность ListenBrainz";
+"Too Many Requests. Try Again Later." = "Слишком много запросов. Повторите позже.";
+"Couldn’t Load Online Results. Check Your Connection and Settings." = "Не удалось загрузить результаты. Проверьте соединение и настройки.";
+
+"Online Discovery sends only requests you submit to your selected provider. It does not upload local files or listening history." = "Онлайн-поиск отправляет выбранному сервису только ваши явные запросы. Локальные файлы и история прослушиваний не передаются.";
+"An independent player for your own audio files and public music discovery. Not affiliated with online providers." = "Независимый плеер для ваших аудиофайлов и поиска музыки. Не связан с онлайн-сервисами.";

@@ -12,12 +12,13 @@ final class ArsoundUITests: XCTestCase {
 
     @MainActor
     private func launch(runID: UUID = UUID(), reset: Bool = true, seed: Bool = false,
-                        size: UIContentSizeCategory? = nil, language: String = "en", appearance: String? = nil) -> XCUIApplication {
+                        size: UIContentSizeCategory? = nil, language: String = "en", appearance: String? = nil, catalog: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         var args = ["-ui-testing", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ru" ? "ru_RU" : "en_US"]
         if reset { args.append("-reset-ui-testing") }
         if seed { args.append("-seed-ui-testing") }
+        if catalog { args.append("-catalog-fixtures") }
         if let size { args += ["-UIPreferredContentSizeCategoryName", size.rawValue] }
         app.launchArguments += args
         app.launchEnvironment["ARSOUND_UITEST_RUN_ID"] = runID.uuidString
@@ -340,6 +341,64 @@ final class ArsoundUITests: XCTestCase {
         let row = expect(buttons(app, prefix: "track.play.").firstMatch, "recommended track at AX5")
         wait(row, NSPredicate(format: "value CONTAINS %@", "Favorite"), "Favorite applied through AX5 menu")
         capture("15-dark-wave-tracks-AX5", app)
+    }
+
+
+    @MainActor
+    func testOnlineDiscoveryUsesExplicitCatalogSearchAndKeepsLocalLibrarySeparate() {
+        let app = launch(catalog: true)
+        tap(app.tabBars.buttons["Search"], "Search tab")
+        tap(app.buttons["search.online"], "online discovery")
+        tap(app.buttons["discovery.audius"], "Audius source")
+        let search = expect(app.buttons["catalog.search"], "submit online search")
+        XCTAssertFalse(search.isEnabled)
+        XCTAssertFalse(app.staticTexts["Catalog Fixture"].exists)
+        let field = expect(app.textFields["catalog.query"], "online query")
+        tap(field, "enter online query")
+        field.typeText("fixture")
+        tap(search, "submit explicit query")
+        let result = app.descendants(matching: .any).matching(identifier: "catalog.track.audius:F1xture").firstMatch
+        expect(result, "synthetic Audius result")
+        XCTAssertTrue(result.label.contains("Catalog Fixture") || app.staticTexts["Catalog Fixture"].exists)
+        capture("16-online-audius", app)
+        XCTAssertFalse(app.buttons["player.open"].exists)
+        tap(app.tabBars.buttons["Library"], "local library")
+        expect(app.buttons["library.empty.import"], "library is still empty")
+    }
+
+    @MainActor
+    func testJamendoAndListenBrainzDiscoveryOptIn() {
+        let app = launch(catalog: true)
+        tap(app.tabBars.buttons["Search"], "Search tab")
+        tap(app.buttons["search.online"], "online discovery")
+        tap(app.buttons["discovery.jamendo"], "Jamendo source")
+        let trending = expect(app.buttons["catalog.trending"], "weekly chart")
+        XCTAssertFalse(trending.isEnabled)
+        let client = expect(app.secureTextFields["catalog.clientID"], "developer client ID")
+        tap(client, "enter synthetic client ID")
+        client.typeText("fixture")
+        tap(trending, "request weekly chart")
+        let jamendo = expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch, "Jamendo metadata result")
+        XCTAssertTrue(jamendo.label.contains("Jamendo Fixture") || app.staticTexts["Jamendo Fixture"].exists)
+        capture("17-online-jamendo", app)
+        tap(app.navigationBars.firstMatch.buttons.firstMatch, "return to source list")
+        tap(app.buttons["discovery.listenbrainz"], "ListenBrainz source")
+        let load = expect(app.buttons["listenbrainz.load"], "recommendation action")
+        XCTAssertFalse(load.isEnabled)
+        let name = expect(app.textFields["listenbrainz.username"], "public username")
+        tap(name, "enter synthetic username")
+        name.typeText("fixture")
+        tap(load, "explicit recommendation request")
+        let recommendation = app.buttons["listenbrainz.result.22222222-2222-4222-8222-222222222222"]
+        expect(recommendation, "synthetic recommendation")
+        capture("18-listenbrainz", app)
+        tap(recommendation, "search for recommendation in Audius")
+        let query = expect(app.textFields["catalog.query"], "prefilled catalog query")
+        XCTAssertEqual(query.value as? String, "Fixture Artist Recommendation Fixture")
+        XCTAssertFalse(app.staticTexts["Catalog Fixture"].exists)
+        tap(app.buttons["catalog.search"], "explicit follow-up search")
+        expect(app.descendants(matching: .any).matching(identifier: "catalog.track.audius:F1xture").firstMatch, "catalog result after follow-up")
+        XCTAssertFalse(app.buttons["player.open"].exists)
     }
 
 }
