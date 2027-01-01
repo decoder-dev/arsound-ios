@@ -748,21 +748,7 @@ struct CatalogBrowseView: View {
 
     var body: some View {
         Form {
-            if source == nil || source == .jamendo {
-                Section {
-                    SecureField("Developer Client ID", text: $clientID)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never)
-                        .focused($focused, equals: .client)
-                        .accessibilityIdentifier("catalog.clientID")
-                    Link("Get a Jamendo Client ID", destination: URL(string: "https://devportal.jamendo.com/")!)
-                } footer: {
-                    if source == nil {
-                        Text("Optional. With a Jamendo client ID, Automatic searches Jamendo first and then Audius if needed. Without it, only Audius is available. The ID is kept for this discovery session.")
-                    } else {
-                        Text("Use your own registered client ID. It is not saved or included in the app. Follow Jamendo’s non-commercial API terms.")
-                    }
-                }
-            }
+            if source == .jamendo { jamendoSetup }
 
             Section {
                 TextField("Track or Artist", text: $query)
@@ -792,6 +778,7 @@ struct CatalogBrowseView: View {
             } else if let failure {
                 Section {
                     Label(failure, systemImage: "exclamationmark.circle").foregroundStyle(.primary)
+                        .accessibilityIdentifier("catalog.error")
                     if source == .audius {
                         NavigationLink { CatalogBrowseView(source: .jamendo, clientID: $clientID, initialQuery: query) } label: {
                             Text("Try Jamendo")
@@ -799,7 +786,6 @@ struct CatalogBrowseView: View {
                         .accessibilityIdentifier("catalog.tryJamendo")
                     }
                 }
-                .accessibilityIdentifier("catalog.error")
             } else if completed && tracks.isEmpty {
                 Section {
                     Text("No Results").foregroundStyle(.secondary)
@@ -824,7 +810,7 @@ struct CatalogBrowseView: View {
                                     VStack(alignment: .leading, spacing: 5) {
                                     Text(verbatim: track.title).font(.headline).foregroundStyle(Color.primary)
                                         .fixedSize(horizontal: false, vertical: true)
-                                    Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary)
+                                    Text(verbatim: track.artist).font(.subheadline).foregroundStyle(Color(uiColor: .secondaryLabel))
                                         .fixedSize(horizontal: false, vertical: true)
                                     Label {
                                         Text(verbatim: track.source.name)
@@ -848,6 +834,7 @@ struct CatalogBrowseView: View {
                     }
                 }
             }
+            if source == nil { jamendoSetup }
             Section("Provider Information") {
                 if source == nil || source == .audius {
                     Link("Audius API Terms", destination: URL(string: "https://redirect.audius.co/documents/ApiTerms.pdf")!)
@@ -861,6 +848,24 @@ struct CatalogBrowseView: View {
         }
         .navigationTitle(source.map { Text(verbatim: $0.name) } ?? Text("Automatic"))
         .onDisappear { stop(); tracks = []; completed = false }
+    }
+
+    @ViewBuilder private var jamendoSetup: some View {
+        Section {
+            SecureField("Developer Client ID", text: $clientID)
+                .autocorrectionDisabled().textInputAutocapitalization(.never)
+                .focused($focused, equals: .client)
+                .accessibilityIdentifier("catalog.clientID")
+            Link("Get a Jamendo Client ID", destination: URL(string: "https://devportal.jamendo.com/")!)
+        } header: {
+            Text("Jamendo Setup")
+        } footer: {
+            if source == nil {
+                Text("Optional. With a Jamendo client ID, Automatic searches Jamendo first and then Audius if needed. Without it, only Audius is available. The ID is kept for this discovery session.")
+            } else {
+                Text("Use your own registered client ID. It is not saved or included in the app. Follow Jamendo’s non-commercial API terms.")
+            }
+        }
     }
 
     private var canSearch: Bool {

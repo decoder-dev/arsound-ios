@@ -423,6 +423,7 @@ final class ArsoundUITests: XCTestCase {
         tap(client, "configure synthetic Jamendo ID")
         client.typeText("fixture")
         let field = expect(app.textFields["catalog.query"], "automatic query")
+        for _ in 0..<3 { if field.isHittable { break }; app.swipeDown() }
         tap(field, "enter a query with simulated Jamendo denial")
         field.typeText("denied")
         let search = expect(app.buttons["catalog.search"], "explicit automatic search")
@@ -439,7 +440,14 @@ final class ArsoundUITests: XCTestCase {
         denied.typeText("all-denied")
         tap(app.buttons["catalog.search"], "submit denied request")
         expect(app.staticTexts["Provider Denied Access. Try Another Catalog."], "denial is not empty search")
-        expect(app.buttons["catalog.tryJamendo"], "alternate provider route")
+        let alternate = expect(app.buttons["catalog.tryJamendo"], "alternate provider route")
+        capture("26-denied-source-alternative", app)
+        tap(alternate, "choose available alternative")
+        let alternateQuery = expect(app.textFields["catalog.query"], "prefilled alternative query")
+        XCTAssertEqual(alternateQuery.value as? String, "all-denied")
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch.exists)
+        tap(app.buttons["catalog.search"], "submit alternative search explicitly")
+        expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch, "alternate result")
     }
 
     @MainActor
@@ -469,7 +477,9 @@ final class ArsoundUITests: XCTestCase {
         tracks.typeText("Fixture Artist - Silent Fixture\nUnknown Artist - Missing Track")
         tap(app.buttons["yandex.previewToolbar"], "preview matches")
         let matched = expect(app.descendants(matching: .any).matching(identifier: "yandex.matched").firstMatch, "local match report")
-        XCTAssertTrue(matched.label.contains("1") || matched.value as? String == "1" || app.staticTexts["1"].exists)
+        XCTAssertEqual(matched.label, "Matched Local Tracks, 1")
+        let missing = expect(app.descendants(matching: .any).matching(identifier: "yandex.missing").firstMatch, "one missing track")
+        XCTAssertEqual(missing.label, "Missing Tracks, 1")
         let create = expect(app.buttons["yandex.createLocal"], "create from one local match")
         for _ in 0..<5 { if create.isHittable { break }; app.swipeUp() }
         capture("22-yandex-matching-preview", app)
@@ -491,7 +501,10 @@ final class ArsoundUITests: XCTestCase {
         XCTAssertEqual(buttons(restored, prefix: "track.play.").firstMatch.label, title)
         tap(restored.tabBars.buttons["My Wave"], "wave tab")
         tap(restored.buttons["wave.settings"], "wave settings")
-        expect(restored.switches["wave.yandexLikes"], "opt-in imported likes preference")
+        let likes = expect(restored.switches["wave.yandexLikes"], "opt-in imported likes preference")
+        XCTAssertEqual(likes.value as? String, "0")
+        likes.tap()
+        wait(likes, NSPredicate(format: "value == %@", "1"), "imported likes actively enabled")
         capture("24-wave-liked-preference", restored)
     }
 

@@ -362,3 +362,5 @@
 "Reading audio details…" = "Читаем параметры аудио…";
 "Audio details are unavailable for this file." = "Не удалось прочитать параметры этого аудиофайла.";
 "These values describe the file’s first audio stream, not the signal reaching your headphones." = "Это параметры первой аудиодорожки файла. Сигнал в наушниках может отличаться.";
+
+"Jamendo Setup" = "Настройка Jamendo";
