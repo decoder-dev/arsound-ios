@@ -324,7 +324,15 @@ struct WaveView: View {
                         .disabled(recommendations.isEmpty)
                         .accessibilityIdentifier("wave.play")
                     }
-                    if player.isWaveQueue && !waveTextSize.isAccessibilitySize {
+                    if waveTextSize.isAccessibilitySize {
+                        // Same scalable standalone button layout as playback; the
+                        // secondary action opens the complete native track list.
+                        Button { showsWaveTracks = true } label: {
+                            waveActionLabel("View Tracks", symbol: "music.note.list", secondary: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("wave.tracks")
+                    } else if player.isWaveQueue {
                         Button("Start New Wave") { player.startWave() }
                             .disabled(recommendations.isEmpty)
                             .accessibilityIdentifier("wave.restart")
@@ -332,31 +340,7 @@ struct WaveView: View {
                 }
                 .padding(.vertical, 8)
             }
-            if waveTextSize.isAccessibilitySize {
-                // Keep the main screen usable at AX sizes: the full track list has
-                // its own native navigation destination and batch actions are in a
-                // native menu. Nothing is hidden or rendered underneath the tab bar.
-                Section {
-                    Button { showsWaveTracks = true } label: {
-                        HStack(spacing: 12) {
-                            Text("Tracks")
-                                .font(.body)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "chevron.forward")
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .accessibilityHidden(true)
-                        }
-                        .foregroundStyle(Color.primary)
-                        .padding(.vertical, 4)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("wave.tracks")
-                }
-            } else {
+            if !waveTextSize.isAccessibilitySize {
                 if !displayedIDs.isEmpty {
                     Section {
                         Button(action: preparePlaylist) {
@@ -472,7 +456,7 @@ struct WaveView: View {
         }
     }
 
-    private func waveActionLabel(_ title: LocalizedStringKey, symbol: String, enabled: Bool = true) -> some View {
+    private func waveActionLabel(_ title: LocalizedStringKey, symbol: String, enabled: Bool = true, secondary: Bool = false) -> some View {
         Group {
             if waveTextSize.isAccessibilitySize { Text(title) }
             else { Label(title, systemImage: symbol) }
@@ -480,11 +464,11 @@ struct WaveView: View {
         .font(.body.weight(.semibold))
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-        .foregroundStyle(enabled ? Color.white : Color.secondary)
+        .foregroundStyle(enabled ? (secondary ? Color.primary : Color.white) : Color.secondary)
         .padding(.horizontal, 22)
         .padding(.vertical, 12)
         .frame(minHeight: 44)
-        .background(enabled ? Color("ActionFill") : Color(uiColor: .tertiarySystemFill), in: Capsule())
+        .background(enabled && !secondary ? Color("ActionFill") : Color(uiColor: .tertiarySystemFill), in: Capsule())
         .contentShape(Capsule())
     }
 
