@@ -440,3 +440,17 @@
 "Shows listening options on the provider’s official page." = "Показывает варианты прослушивания у провайдера.";
 "Each saved link opens provider-controlled listening options. Availability can change." = "Каждая сохранённая ссылка открывает варианты прослушивания у сервиса. Доступность может меняться.";
 "%lld provider links" = "Ссылок на сервисы: %lld";
+
+/* Automatic public link lookup */
+"Crossound first checks the public page for track names. Only names and artists will be imported, never audio. If the list is unavailable, you can import a metadata file instead." = "Crossound сначала проверит открытую страницу. Импортируются только названия и исполнители, без аудио. Если список недоступен, можно выбрать файл метаданных.";
+"Reading public playlist…" = "Читаем открытый плейлист…";
+"Cancel Lookup" = "Отменить поиск";
+"Read Playlist From Link" = "Получить треки по ссылке";
+"Automatic Import" = "Автоматический импорт";
+"Available when the public page exposes a complete track list. Private, region-blocked and incomplete pages are not imported." = "Нужен открытый полный список треков. Приватные, недоступные в регионе и неполные списки не импортируются.";
+"Yandex Music Is Unavailable in Your Region." = "Яндекс Музыка недоступна в вашем регионе.";
+"The Public Playlist Is Not Accessible. Check Its Sharing Settings." = "Плейлист недоступен. Проверьте настройки общего доступа.";
+"The Public Page Does Not Expose the Complete Track List. Import a Track List File Instead." = "Страница не содержит полного списка треков. Можно импортировать файл со списком.";
+"No Readable Public Track List Was Found. Import a Track List File Instead." = "Страница не отдаёт открытый список треков. Можно импортировать файл со списком.";
+"The Public Page Is Too Large. Import a Track List File Instead." = "Страница слишком большая. Можно импортировать файл со списком.";
+"Couldn’t Read the Public Playlist. Check Your Connection or Import a Track List File." = "Не удалось прочитать открытый плейлист. Проверьте интернет или выберите файл со списком.";

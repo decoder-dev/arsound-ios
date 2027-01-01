@@ -59,7 +59,7 @@ struct YandexImportWizard: View {
         case tracks
         case review(YandexPlaylistReference)
     }
-    private enum Source: Equatable { case undecided, file, text }
+    private enum Source: Equatable { case undecided, file, text, publicPage }
     private enum Field: Hashable { case url, title, tracks }
 
     @State private var path: [Step] = []
@@ -69,6 +69,11 @@ struct YandexImportWizard: View {
     @State private var source = Source.undecided
     @State private var trackText = ""
     @State private var fileTracks: [YandexTrackReference] = []
+    @State private var publicTracks: [YandexTrackReference] = []
+    @State private var readingPage = false
+    @State private var pageToken: UUID?
+    @State private var pageReader: Task<Void, Never>?
+    @State private var didAttemptInitial = false
     @State private var fileName: String?
     @State private var showsFilePicker = false
     @State private var readingFile = false
@@ -90,11 +95,12 @@ struct YandexImportWizard: View {
 
     private var hasDraft: Bool {
         address != (initial?.url.absoluteString ?? "") || title != (initial?.title ?? "")
-            || !trackText.isEmpty || !fileTracks.isEmpty
+            || !trackText.isEmpty || !fileTracks.isEmpty || !publicTracks.isEmpty
     }
     private var canReview: Bool {
         switch source {
         case .file: return !fileTracks.isEmpty
+        case .publicPage: return !publicTracks.isEmpty
         case .text: return !trackText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .undecided: return false
         }
@@ -114,8 +120,8 @@ struct YandexImportWizard: View {
                     }
                 }
         }
-        .interactiveDismissDisabled(hasDraft || readingFile)
-        .onDisappear { invalidateRead() }
+        .interactiveDismissDisabled(hasDraft || readingFile || readingPage)
+        .onDisappear { invalidateRead(); invalidatePageRead() }
         .confirmationDialog("Discard Import?", isPresented: $showDiscard, titleVisibility: .visible) {
             Button("Discard Changes", role: .destructive) { dismiss() }
             Button("Keep Editing", role: .cancel) {}
@@ -140,7 +146,7 @@ struct YandexImportWizard: View {
             Section {
                 if focus != .url { continueButton }
             } footer: {
-                Text("A link identifies the original playlist. Next, add its track names to find them in online catalogs. A link alone saves a bookmark.")
+                Text("Crossound first checks the public page for track names. Only names and artists will be imported, never audio. If the list is unavailable, you can import a metadata file instead.")
             }
         }
         .navigationTitle("Import from Yandex Music")
@@ -201,7 +207,28 @@ struct YandexImportWizard: View {
     private var tracksStep: some View {
         Form {
             Section {
+                if readingPage {
+                    ProgressView("Reading public playlist…").accessibilityIdentifier("yandex.readingPage")
+                    Button("Cancel Lookup", role: .cancel) { invalidatePageRead() }
+                        .accessibilityIdentifier("yandex.cancelLookup")
+                } else {
+                    Button {
+                        guard let originalURL else { return }
+                        loadPublicPage(originalURL)
+                    } label: { Label("Read Playlist From Link", systemImage: "link") }
+                    .disabled(readingFile).accessibilityIdentifier("yandex.readLink")
+                }
+                if source == .publicPage {
+                    LabeledContent("Track Names", value: publicTracks.count.formatted())
+                }
+            } header: {
+                Text("Automatic Import")
+            } footer: {
+                Text("Available when the public page exposes a complete track list. Private, region-blocked and incomplete pages are not imported.")
+            }
+            Section {
                 Button {
+                    invalidatePageRead()
                     focus = nil
                     errorText = nil
                     showsFilePicker = true
@@ -212,6 +239,7 @@ struct YandexImportWizard: View {
                 }
                 .disabled(readingFile).accessibilityIdentifier("yandex.file")
                 Button {
+                    invalidatePageRead()
                     source = .text
                     errorText = nil
                     focus = .tracks
@@ -245,10 +273,10 @@ struct YandexImportWizard: View {
             Section {
                 if canReview {
                     Button("Preview Import") { preview(linkOnly: false) }
-                        .disabled(readingFile).accessibilityIdentifier("yandex.preview")
+                        .disabled(readingFile || readingPage).accessibilityIdentifier("yandex.preview")
                 } else {
                     Button("Continue With Link Only") { preview(linkOnly: true) }
-                        .disabled(readingFile || (source == .text && !trackText.isEmpty))
+                        .disabled(readingFile || readingPage || (source == .text && !trackText.isEmpty))
                         .accessibilityIdentifier("yandex.linkOnly")
                 }
             }
@@ -259,13 +287,19 @@ struct YandexImportWizard: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Preview") { preview(linkOnly: false) }
-                    .disabled(!canReview || readingFile)
+                    .disabled(!canReview || readingFile || readingPage)
                     .accessibilityIdentifier("yandex.previewToolbar")
             }
         }
         .onChange(of: trackText) { _, _ in errorText = nil }
         .onChange(of: title) { _, _ in errorText = nil }
-        .onDisappear { focus = nil; invalidateRead() }
+        .onAppear {
+            if initial != nil, !didAttemptInitial, let originalURL {
+                didAttemptInitial = true
+                loadPublicPage(originalURL)
+            }
+        }
+        .onDisappear { focus = nil; invalidateRead(); invalidatePageRead() }
         .fileImporter(isPresented: $showsFilePicker, allowedContentTypes: pickerTypes,
                       allowsMultipleSelection: false) { result in
             switch result {
@@ -304,7 +338,7 @@ struct YandexImportWizard: View {
             errorText = "Enter a Public Yandex Music Playlist Link."
             return
         }
-        if let originalURL, originalURL != url, !trackText.isEmpty || !fileTracks.isEmpty {
+        if let originalURL, originalURL != url, !trackText.isEmpty || !fileTracks.isEmpty || !publicTracks.isEmpty {
             changedLink = url
         } else {
             beginMetadata(at: url)
@@ -321,11 +355,12 @@ struct YandexImportWizard: View {
         }
         errorText = nil
         path.append(.tracks)
+        if source == .undecided { loadPublicPage(url) }
     }
 
     private func clearMetadata() {
-        invalidateRead()
-        fileTracks = []; fileName = nil; trackText = ""; source = .undecided
+        invalidateRead(); invalidatePageRead()
+        fileTracks = []; fileName = nil; trackText = ""; publicTracks = []; source = .undecided
     }
 
     private func invalidateRead() {
@@ -333,6 +368,34 @@ struct YandexImportWizard: View {
         reader?.cancel()
         reader = nil
         readingFile = false
+    }
+
+    private func invalidatePageRead() {
+        pageToken = nil
+        pageReader?.cancel()
+        pageReader = nil
+        readingPage = false
+    }
+
+    private func loadPublicPage(_ url: URL) {
+        invalidatePageRead()
+        let token = UUID()
+        pageToken = token; readingPage = true; errorText = nil
+        pageReader = Task { @MainActor in
+            do {
+                let reference = try await YandexPublicPageReader.read(url)
+                guard !Task.isCancelled, pageToken == token, originalURL == url,
+                      path.last == .tracks else { return }
+                readingPage = false; pageToken = nil; pageReader = nil
+                publicTracks = reference.tracks; title = reference.title; source = .publicPage
+                preview(linkOnly: false)
+            } catch {
+                guard !Task.isCancelled, pageToken == token, originalURL == url,
+                      path.last == .tracks else { return }
+                readingPage = false; pageToken = nil; pageReader = nil
+                errorText = yandexPublicPageMessage(error)
+            }
+        }
     }
 
     private func loadFile(_ url: URL) {
@@ -361,6 +424,8 @@ struct YandexImportWizard: View {
             let reference: YandexPlaylistReference
             if linkOnly {
                 reference = try YandexPlaylistImport.makeReference(title: title, urlText: address, tracks: [])
+            } else if source == .publicPage && !publicTracks.isEmpty {
+                reference = try YandexPlaylistImport.makeReference(title: title, urlText: address, tracks: publicTracks)
             } else if source == .file && !fileTracks.isEmpty {
                 reference = try YandexPlaylistImport.makeReference(title: title, urlText: address, tracks: fileTracks)
             } else {
@@ -390,5 +455,17 @@ private func yandexFileMessage(_ error: Error) -> LocalizedStringKey {
     case .invalidJSON: return "This JSON is not a supported track list. Use artist and title fields or export as CSV."
     case .tooManyTracks: return "Import at most 1,000 track names at a time."
     case .metadataTooLarge: return "The Track List Is Too Large."
+    }
+}
+
+private func yandexPublicPageMessage(_ error: Error) -> LocalizedStringKey {
+    switch error as? YandexPublicMetadataError {
+    case .regionUnavailable: return "Yandex Music Is Unavailable in Your Region."
+    case .accessDenied: return "The Public Playlist Is Not Accessible. Check Its Sharing Settings."
+    case .rateLimited: return "Too Many Requests. Try Again Later."
+    case .incompleteList: return "The Public Page Does Not Expose the Complete Track List. Import a Track List File Instead."
+    case .noPublicList, .invalidList: return "No Readable Public Track List Was Found. Import a Track List File Instead."
+    case .responseTooLarge: return "The Public Page Is Too Large. Import a Track List File Instead."
+    default: return "Couldn’t Read the Public Playlist. Check Your Connection or Import a Track List File."
     }
 }

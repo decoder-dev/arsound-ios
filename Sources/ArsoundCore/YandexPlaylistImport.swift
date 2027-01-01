@@ -12,8 +12,8 @@ public struct YandexTrackReference: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
-/// A bookmark plus the optional ordered track names pasted by its owner. No service is contacted
-/// to resolve the URL: its shape can be checked offline, but its existence or visibility cannot.
+/// A bookmark plus optional ordered track names chosen by its owner. The URL shape can be
+/// checked offline, but existence and visibility require a separate public-page lookup.
 public struct YandexPlaylistReference: Codable, Hashable, Identifiable, Sendable {
     public let id: UUID
     public let title: String
@@ -39,8 +39,8 @@ public enum YandexImportError: Error, Equatable, Sendable {
     case noMatches, libraryChanged, invalidReference
 }
 
-/// All operations are local. Nothing in this importer makes a request, resolves a redirect,
-/// reads account credentials, or turns a public web page into an audio source.
+/// All validation and normalization operations in this type are local. Public-page metadata
+/// retrieval is separate; neither path reads credentials or resolves audio sources.
 public enum YandexPlaylistImport {
     public static let maxTracks = 1_000
     public static let maxTextBytes = 256 * 1_024

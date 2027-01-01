@@ -201,9 +201,9 @@ jobs:
 
   # Only the explicit release marker on main authorizes publication. Both exact
   # commit test jobs must be green; routine pushes can never create a release.
-  publish-v110:
-    name: Publish reviewed Crossound v1.1.0
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Crossound v1.1.0'
+  publish-v111:
+    name: Publish reviewed Crossound v1.1.1
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Crossound v1.1.1'
     needs: [portable-core, iphone]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -212,7 +212,7 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: v1.1.0
+      RELEASE_TAG: v1.1.1
     steps:
       - name: Download and verify the exact tested IPA
         run: |
@@ -231,8 +231,8 @@ jobs:
               assert "Payload/Arsound.app/Arsound" in files
               info = plistlib.loads(z.read("Payload/Arsound.app/Info.plist"))
               assert info["CFBundleIdentifier"] == "dev.decoder.arsound"
-              assert info["CFBundleShortVersionString"] == "1.1.0"
-              assert info["CFBundleVersion"] == "2"
+              assert info["CFBundleShortVersionString"] == "1.1.1"
+              assert info["CFBundleVersion"] == "3"
               assert info["CFBundleDisplayName"] == "Crossound"
           PY
       - name: Publish once, never overwrite a release
@@ -247,18 +247,21 @@ jobs:
             exit 1
           fi
           cat > notes.md <<'NOTES'
-          Crossound by decoder-dev (formerly Arsound iOS). A new app icon and
-          visible, guided import from a Yandex link plus selected track-list metadata.
-          Match the imported rows to online catalog metadata, review exact matches
-          and ambiguities, then save provider page bookmarks. No local files required
-          for online matching. Optional local matching remains separate.
+          Crossound by decoder-dev: automatic public-playlist metadata lookup.
+          Paste a shared Yandex Music link; the app attempts to read a complete
+          public JSON-LD artist/title list directly on your device. Review names
+          and match them with official catalog metadata, without local audio files.
+          Region-blocked, private, incomplete or unsupported pages report a
+          specific failure rather than pretend to import. Compatible file and
+          pasted-text import remain available. The supplied real Yandex Liked
+          example returned a region block; successful real Yandex import is
+          unverified. Only synthetic complete-list fixtures and denial handling
+          are exercised in automated tests.
 
           **IPA is unsigned**: sign it using your own authorized Apple signing identity
           or compatible sideloading workflow before installing. This is not an
-          App Store release. A public Yandex link does not return the full track list.
-          Use the supported metadata file or paste artist/title rows. No remote audio
-          is embedded, downloaded or played by the app. No generic Yandex archive schema or physical-device installation is claimed. Online results still
-          open official provider pages; Jamendo requires a developer Client ID.
+          App Store release. No remote audio is embedded, downloaded or played by the
+          app. Online results open official provider pages; Jamendo requires a Client ID.
 
           The exact commit passed portable Swift, generic device Release compilation,
           hosted integration and iPhone simulator UI tests. Physical-device installation
@@ -267,5 +270,5 @@ jobs:
           printf '\nSource commit: %s\nCI: %s/%s/actions/runs/%s\n' \
             "$SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> notes.md
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
-            --title "Crossound iOS 1.1.0" --notes-file notes.md \
+            --title "Crossound iOS 1.1.1" --notes-file notes.md \
             Crossound-iOS-unsigned.ipa SHA256SUMS.txt source-commit.txt

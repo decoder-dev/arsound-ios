@@ -12,13 +12,15 @@ final class ArsoundUITests: XCTestCase {
 
     @MainActor
     private func launch(runID: UUID = UUID(), reset: Bool = true, seed: Bool = false,
-                        size: UIContentSizeCategory? = nil, language: String = "en", appearance: String? = nil, catalog: Bool = false) -> XCUIApplication {
+                        size: UIContentSizeCategory? = nil, language: String = "en", appearance: String? = nil, catalog: Bool = false, publicPlaylist: Bool = false, publicRegionBlocked: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         var args = ["-ui-testing", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ru" ? "ru_RU" : "en_US"]
         if reset { args.append("-reset-ui-testing") }
         if seed { args.append("-seed-ui-testing") }
         if catalog { args.append("-catalog-fixtures") }
+        if publicPlaylist { args.append("-yandex-public-fixture") }
+        if publicRegionBlocked { args.append("-yandex-public-region-denied") }
         if let size { args += ["-UIPreferredContentSizeCategoryName", size.rawValue] }
         app.launchArguments += args
         app.launchEnvironment["ARSOUND_UITEST_RUN_ID"] = runID.uuidString
@@ -550,8 +552,34 @@ final class ArsoundUITests: XCTestCase {
     }
 
     @MainActor
+    func testYandexPublicLinkAutomaticallyOpensMetadataReview() {
+        let app = launch(catalog: true, publicPlaylist: true)
+        tap(app.tabBars.buttons["Playlists"], "Playlists tab")
+        tap(app.buttons["playlists.yandex"], "import entry")
+        let field = expect(app.descendants(matching: .any).matching(identifier: "yandex.url").firstMatch, "playlist link")
+        tap(field, "enter public link")
+        field.typeText("https://music.yandex.ru/playlists/lk.11111111-1111-4111-8111-111111111111")
+        tap(app.buttons["yandex.continue"], "automatic lookup")
+        let online = expect(app.buttons["yandex.onlineMatch"], "automatic metadata review")
+        XCTAssertFalse(app.buttons["yandex.pasteMode"].isHittable)
+        capture("37-yandex-public-link-review", app)
+        tap(online, "match to providers")
+        tap(app.buttons["provider.match.start"], "match imported metadata")
+        expect(app.descendants(matching: .any).matching(identifier: "provider.match.exact.audius:F1xture").firstMatch, "exact match")
+        expect(app.descendants(matching: .any).matching(identifier: "provider.match.missing.1").firstMatch, "missing metadata")
+        capture("38-yandex-public-link-online-match", app)
+        let save = expect(app.buttons["provider.match.save"], "save reviewed online links")
+        for _ in 0..<4 { if save.isHittable { break }; app.swipeUp() }
+        tap(save, "save reviewed online links")
+        expect(buttons(app, prefix: "yandex.reference.").firstMatch, "saved automatic import")
+        tap(app.tabBars.buttons["Library"], "no recording was downloaded")
+        expect(app.buttons["library.empty.import"], "empty owned audio library")
+        XCTAssertFalse(app.buttons["player.open"].exists)
+    }
+
+    @MainActor
     func testVisibleYandexImportLinkOnlyAndRealFilesCancellation() throws {
-        let run = UUID(), app = launch(runID: run)
+        let run = UUID(), app = launch(runID: run, publicRegionBlocked: true)
         tap(app.tabBars.buttons["Playlists"], "Playlists tab")
         let importAction = expect(app.buttons["playlists.yandex"], "visible import entry")
         capture("27-crossound-import-entry", app)
@@ -560,11 +588,18 @@ final class ArsoundUITests: XCTestCase {
         tap(field, "enter link")
         field.typeText("https://music.yandex.ru/playlists/lk.11111111-2222-4333-8444-555555555555")
         tap(app.buttons["yandex.continue"], "continue from link")
+        // Re-run the public lookup after the editor has settled; it must show
+        // a real region-denied state, not falsely offer an online import.
+        tap(app.buttons["yandex.readLink"], "retry public lookup")
+        let reason = expect(app.descendants(matching: .any).matching(identifier: "yandex.error").firstMatch, "regional block is not successful import")
+        XCTAssertTrue(reason.label.contains("Unavailable in Your Region") || app.staticTexts["Yandex Music Is Unavailable in Your Region."].exists)
+        XCTAssertFalse(app.buttons["yandex.onlineMatch"].exists)
         capture("28-crossound-metadata-choices", app)
         tap(app.buttons["yandex.file"], "real document picker")
         let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
         tap(cancel, "cancel Files")
         expectReadyAfterDismissal(app.buttons["yandex.file"])
+        for _ in 0..<4 { if app.buttons["yandex.linkOnly"].isHittable { break }; app.swipeUp() }
         tap(app.buttons["yandex.linkOnly"], "explicit link-only choice")
         expect(app.descendants(matching: .any).matching(identifier: "yandex.bookmarkOnly").firstMatch, "link only notice")
         XCTAssertFalse(app.buttons["yandex.onlineMatch"].exists)
