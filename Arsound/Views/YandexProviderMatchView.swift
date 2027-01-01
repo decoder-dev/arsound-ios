@@ -17,9 +17,6 @@ struct YandexProviderMatchView: View {
     let onComplete: () -> Void
 
     @State private var mode: YandexProviderMode = .automatic
-    @State private var editingClientID = false
-    @State private var showSetup = false
-    @FocusState private var focusedClient: Bool
 
     @State private var initialized = false
     @State private var comparingSavedPlaylist = false
@@ -109,10 +106,6 @@ struct YandexProviderMatchView: View {
         .onAppear { restoreOnce() }
         .onDisappear { pause() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { pause() } }
-        .onChange(of: mode) { _, selectedMode in
-            if selectedMode == .jamendo && !clientIsValid { showSetup = true }
-        }
-        .onChange(of: focusedClient) { _, isFocused in if !isFocused { editingClientID = false } }
         .interactiveDismissDisabled(running || saving || dirty)
         .navigationBarBackButtonHidden(saving || running || dirty)
         .toolbar {
@@ -158,45 +151,11 @@ struct YandexProviderMatchView: View {
 
     private var clientSection: some View {
         Section {
-            Button {
-                showSetup.toggle()
-                if !showSetup { focusedClient = false; editingClientID = false }
-            } label: {
-                HStack {
-                    providerText("Jamendo setup")
-                    Spacer()
-                    Image(systemName: showSetup ? "chevron.up" : "chevron.down")
-                        .font(.caption.weight(.semibold)).accessibilityHidden(true)
-                }.frame(minHeight: 44)
-            }
-            .accessibilityValue(showSetup ? providerText("Expanded") : providerText("Collapsed"))
-            .accessibilityIdentifier("provider.match.setup")
-            if showSetup {
-                if editingClientID || client.isEmpty || focusedClient {
-                    TextField(String(localized: "Developer Client ID"), text: $providerSession.jamendoClientID)
-                        .accessibilityLabel(providerText("Jamendo Client ID"))
-                        .keyboardType(.asciiCapable).textContentType(nil).autocorrectionDisabled()
-                        .textInputAutocapitalization(.never).focused($focusedClient).submitLabel(.done)
-                        .onSubmit { focusedClient = false; editingClientID = false }
-                        .accessibilityIdentifier("provider.match.clientID")
-                } else {
-                    LabeledContent { providerText("Configured") } label: { providerText("Jamendo Client ID") }
-                    Button {
-                        editingClientID = true
-                        focusedClient = true
-                    } label: { providerText("Edit Client ID") }
-                }
-                if !client.isEmpty && !clientIsValid {
-                    providerText("Use the registered ID from Jamendo’s developer portal.")
-                        .foregroundStyle(.secondary)
-                }
-                if let url = URL(string: "https://devportal.jamendo.com/") {
-                    Link(destination: url) { providerText("Jamendo developer portal") }
-                }
-            }
+            ProviderConnectionLink(jamendoOnly: true)
+                .accessibilityIdentifier("provider.match.configure")
         } footer: {
-            if mode == .jamendo {
-                providerText("A registered Jamendo Client ID is required. It’s shared with Search for this app session and is never saved with your playlist.")
+            if mode == .jamendo && !clientIsValid {
+                providerText("Connect Jamendo before matching tracks.")
             } else if !clientIsValid {
                 providerText("Without a Jamendo Client ID, Automatic searches Audius only. An unavailable catalog does not mean your songs are missing.")
             } else {
@@ -483,8 +442,6 @@ struct YandexProviderMatchView: View {
     /// internally paces independent catalogs; no retry is made at a provider stop.
     private func startOrResume() {
         guard canStart, nextIndex < count else { return }
-        focusedClient = false
-        editingClientID = false
         let token = UUID(), start = nextIndex, tracks = matchingTracks, selectedMode = mode
         let indexByInput = Dictionary(tracks.enumerated().map { ($0.element, $0.offset) },
                                       uniquingKeysWith: { first, _ in first })

@@ -69,3 +69,4 @@
 "When you tap Match, Crossound sends each artist and title to the selected catalogs. Jamendo also receives its Client ID if configured. Your listening history, local files and Yandex link stay private. No audio is downloaded." = "When you tap Match, Crossound sends each artist and title to the selected catalogs. Jamendo also receives its Client ID if configured. Your listening history, local files and Yandex link stay private. No audio is downloaded.";
 "Without a Jamendo Client ID, Automatic searches Audius only. An unavailable catalog does not mean your songs are missing." = "Without a Jamendo Client ID, Automatic searches Audius only. An unavailable catalog does not mean your songs are missing.";
 "Your results are still here. Try saving again." = "Your results are still here. Try saving again.";
+"Connect Jamendo before matching tracks." = "Connect Jamendo before matching tracks.";

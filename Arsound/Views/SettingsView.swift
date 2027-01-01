@@ -43,6 +43,10 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings.bookmarks")
             }
+            Section("Online Music") {
+                ProviderConnectionLink()
+                    .accessibilityIdentifier("settings.providers")
+            }
             Section("Listening") {
                 NavigationLink { WaveSettingsView() } label: {
                     Label("My Wave", systemImage: "waveform")

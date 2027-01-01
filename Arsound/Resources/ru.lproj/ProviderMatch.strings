@@ -69,3 +69,4 @@
 "When you tap Match, Crossound sends each artist and title to the selected catalogs. Jamendo also receives its Client ID if configured. Your listening history, local files and Yandex link stay private. No audio is downloaded." = "После нажатия «Найти все треки» выбранные каталоги получат имена исполнителей и названия треков. Если настроен Jamendo, он также получит свой Client ID. История прослушивания, ваши файлы и ссылка Яндекса не передаются. Музыка не скачивается.";
 "Without a Jamendo Client ID, Automatic searches Audius only. An unavailable catalog does not mean your songs are missing." = "Без Client ID Jamendo автоматический поиск работает только в Audius. Если каталог недоступен, это не означает, что в нём нет трека.";
 "Your results are still here. Try saving again." = "Результаты не потеряны. Попробуйте сохранить их ещё раз.";
+"Connect Jamendo before matching tracks." = "Подключите Jamendo перед сопоставлением.";

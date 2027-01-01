@@ -14,7 +14,7 @@ and attribution. Crossound never obtains audio URLs.
 
 The app intentionally does not retrieve audio, streaming URLs, or gated content. URLSession uses
 ephemeral configuration, no disk cache, cookies or credentials, an HTTPS metadata endpoint
-allowlist, no redirects and bounded timeouts/results. Client IDs are app-session-only, not embedded
+allowlist, no redirects and bounded timeouts/results. Client IDs are explicitly verified then optionally retained in the device-only Keychain, not embedded
 in releases, logged or included in the library. Results never become owned local file entries.
 API results are not cached across sessions. A user-confirmed public page bookmark with the
 user’s own input artist/title is saved deliberately, not as provider result metadata or raw JSON.
@@ -43,6 +43,10 @@ returned HTTP 200 on all five without a developer ID (network reachability only,
 [ListenBrainz API](https://check-host.net/check-report/658b2944kacd) returned the same expected 404 for a synthetic nonexistent
 username in Russia and Germany. These results do not guarantee access from every carrier, playback or
 future availability. The local player does not depend on these sites.
+
+### Connect a catalog
+
+Open Search → Music Providers (also in Settings or a Jamendo catalog or matching screen). Paste your own registered **Client ID**, not a Client Secret, and choose Check and Save. One read-only Jamendo charts request verifies the identifier. A valid ID is stored in device-only Keychain; neither the ID nor the check result is stored in playlists, source, release binaries or defaults. Checking can be repeated or the identifier removed. The check is not a guarantee of regional availability, actual provider audio playback, or a specific track. Search Online uses configured Jamendo first and then Audius if needed. No-results and access/credential failures remain distinct. If a valid similar-tracks request is empty, the user may explicitly search the artist instead.
 
 ### Guided Yandex metadata import and catalog matching
 

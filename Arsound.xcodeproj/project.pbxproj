@@ -13,7 +13,9 @@
 		19D7548F14EAD99E5989D3E7 /* ArsoundApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC49B5922E934FF9FF737D /* ArsoundApp.swift */; };
 		1C6F20BB8707D8DBD1842B5B /* PlaylistViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3345DF67B1E537F97B62C52 /* PlaylistViews.swift */; };
 		1C9D4A876232FAAA6C6DFA5D /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BFC752B4B00D1A98A7C2FE0 /* SettingsView.swift */; };
+		B7A02B0F46CD4EF3B0509A88 /* ProviderSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D36FB1CF3EAF4A8B92DCB963 /* ProviderSettingsView.swift */; };
 		1CF5C8D81B77191AD5810F03 /* LocalImporterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BA3C310A9DCC38D02E99C1D /* LocalImporterTests.swift */; };
+		B3B74159FB7845FB927C5C6E /* ProviderConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B6DE296453456BA586E405 /* ProviderConfigurationTests.swift */; };
 		1DAEB08AFBDA2BA172977CEF /* TrackRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BC8EC506149657AB2CBB054 /* TrackRow.swift */; };
 		25FF71AB6D915F2F52DA36E7 /* LibraryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34B7F47CF6EEA4B5C0E302E5 /* LibraryViews.swift */; };
 		2BED8C2FEB614C76D3418FAE /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 921A0ADFEC396E7CBC6483B7 /* LibraryStore.swift */; };
@@ -59,10 +61,12 @@
 		08105B5AABC1F2BB7153D573 /* SystemMediaBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemMediaBridge.swift; sourceTree = "<group>"; };
 		0B2AF19C3419D6C6CF140F97 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0BFC752B4B00D1A98A7C2FE0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		D36FB1CF3EAF4A8B92DCB963 /* ProviderSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderSettingsView.swift; sourceTree = "<group>"; };
 		25CE06A165482F5709B436AE /* ArsoundTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ArsoundTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		31C913E46B67A2F931B3C2B4 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		34B7F47CF6EEA4B5C0E302E5 /* LibraryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
 		5BA3C310A9DCC38D02E99C1D /* LocalImporterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalImporterTests.swift; sourceTree = "<group>"; };
+		D0B6DE296453456BA586E405 /* ProviderConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderConfigurationTests.swift; sourceTree = "<group>"; };
 		6A832E10F65D38C65596F6F7 /* Arsound.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Arsound.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6CD930DE38479B1DE6164750 /* PlayerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerViews.swift; sourceTree = "<group>"; };
 		81CD230B4224FD52FF8C948C /* LyricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsView.swift; sourceTree = "<group>"; };
@@ -162,6 +166,7 @@
 			isa = PBXGroup;
 			children = (
 				5BA3C310A9DCC38D02E99C1D /* LocalImporterTests.swift */,
+				D0B6DE296453456BA586E405 /* ProviderConfigurationTests.swift */,
 				970577C8C396CA208425F219 /* PlaybackIntegrationTests.swift */,
 			);
 			path = ArsoundTests;
@@ -208,6 +213,7 @@
 				A0587E1AD2DDDE03CA7223D1 /* QueueView.swift */,
 				FA2A1033C574DC0D9F55A581 /* RootView.swift */,
 				0BFC752B4B00D1A98A7C2FE0 /* SettingsView.swift */,
+				D36FB1CF3EAF4A8B92DCB963 /* ProviderSettingsView.swift */,
 				8BC8EC506149657AB2CBB054 /* TrackRow.swift */,
 				06F6CBC1586EBFC8D63394C4 /* YandexProviderMatchView.swift */,
 				ABC133D118864B261A8BE80D /* YandexImportWizard.swift */,
@@ -338,6 +344,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1CF5C8D81B77191AD5810F03 /* LocalImporterTests.swift in Sources */,
+				B3B74159FB7845FB927C5C6E /* ProviderConfigurationTests.swift in Sources */,
 				A1E91683FB2DE0DD9AD6E379 /* PlaybackIntegrationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -366,6 +373,7 @@
 				C7AA8DB8891FF364CE6DD306 /* QueueView.swift in Sources */,
 				17A76DDC2F215BB9B2AACB1D /* RootView.swift in Sources */,
 				1C9D4A876232FAAA6C6DFA5D /* SettingsView.swift in Sources */,
+				B7A02B0F46CD4EF3B0509A88 /* ProviderSettingsView.swift in Sources */,
 				8D9ADCF02C59B591BA239392 /* SystemMediaBridge.swift in Sources */,
 				1DAEB08AFBDA2BA172977CEF /* TrackRow.swift in Sources */,
 				4352B61D1A89B3D8C31FDFDA /* YandexProviderMatchView.swift in Sources */,
@@ -483,7 +491,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Arsound/Info.plist;
@@ -491,7 +499,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound;
 				PRODUCT_MODULE_NAME = Arsound;
 				PRODUCT_NAME = Arsound;
@@ -506,7 +514,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_TESTABILITY = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -515,7 +523,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.decoder.arsound;
 				PRODUCT_MODULE_NAME = Arsound;
 				PRODUCT_NAME = Arsound;

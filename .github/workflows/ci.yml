@@ -201,9 +201,9 @@ jobs:
 
   # Only the explicit release marker on main authorizes publication. Both exact
   # commit test jobs must be green; routine pushes can never create a release.
-  publish-v111:
-    name: Publish reviewed Crossound v1.1.1
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Crossound v1.1.1'
+  publish-v112:
+    name: Publish reviewed Crossound v1.1.2
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Crossound v1.1.2'
     needs: [portable-core, iphone]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -212,7 +212,7 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: v1.1.1
+      RELEASE_TAG: v1.1.2
     steps:
       - name: Download and verify the exact tested IPA
         run: |
@@ -231,8 +231,8 @@ jobs:
               assert "Payload/Arsound.app/Arsound" in files
               info = plistlib.loads(z.read("Payload/Arsound.app/Info.plist"))
               assert info["CFBundleIdentifier"] == "dev.decoder.arsound"
-              assert info["CFBundleShortVersionString"] == "1.1.1"
-              assert info["CFBundleVersion"] == "3"
+              assert info["CFBundleShortVersionString"] == "1.1.2"
+              assert info["CFBundleVersion"] == "4"
               assert info["CFBundleDisplayName"] == "Crossound"
           PY
       - name: Publish once, never overwrite a release
@@ -247,16 +247,14 @@ jobs:
             exit 1
           fi
           cat > notes.md <<'NOTES'
-          Crossound by decoder-dev: automatic public-playlist metadata lookup.
-          Paste a shared Yandex Music link; the app attempts to read a complete
-          public JSON-LD artist/title list directly on your device. Review names
-          and match them with official catalog metadata, without local audio files.
-          Region-blocked, private, incomplete or unsupported pages report a
-          specific failure rather than pretend to import. Compatible file and
-          pasted-text import remain available. The supplied real Yandex Liked
-          example returned a region block; successful real Yandex import is
-          unverified. Only synthetic complete-list fixtures and denial handling
-          are exercised in automated tests.
+          Crossound by decoder-dev: clearer online search and provider setup.
+          Search and Settings now open one Music Providers screen. Verify your
+          own Jamendo Client ID with a read-only request; it is saved only in the
+          device Keychain. No Client Secret, developer ID or account is bundled.
+          Search Online selects available public catalogs; no similar result
+          offers explicit artist search. Imported public metadata and local
+          audio remain separate. Actual Yandex list import remains conditional
+          on a complete publicly returned list; the example was region-blocked.
 
           **IPA is unsigned**: sign it using your own authorized Apple signing identity
           or compatible sideloading workflow before installing. This is not an
@@ -270,5 +268,5 @@ jobs:
           printf '\nSource commit: %s\nCI: %s/%s/actions/runs/%s\n' \
             "$SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> notes.md
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
-            --title "Crossound iOS 1.1.1" --notes-file notes.md \
+            --title "Crossound iOS 1.1.2" --notes-file notes.md \
             Crossound-iOS-unsigned.ipa SHA256SUMS.txt source-commit.txt

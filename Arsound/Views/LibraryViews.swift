@@ -231,6 +231,7 @@ private struct FavoriteTracksView: View {
 
 struct SearchView: View {
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var providerSession: ProviderSession
     @State private var query = ""
     @State private var showImporter = false
 
@@ -239,15 +240,29 @@ struct SearchView: View {
         let matches = LibraryTrackOrder.title.arranged(LibraryTrackOrder.matching(library.tracks, query: text))
         List {
             Section {
+                NavigationLink {
+                    CatalogBrowseView(source: nil, clientID: $providerSession.jamendoClientID, initialQuery: text)
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Search Online", systemImage: "magnifyingglass")
+                            .font(.body.weight(.semibold))
+                        Text("Automatically choose an available catalog.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("search.automatic")
+                ProviderConnectionLink()
+                    .accessibilityIdentifier("search.providers")
                 NavigationLink { OnlineDiscoveryView(initialQuery: text) } label: {
-                    Label("Search Online Catalogs", systemImage: "globe")
-                        .font(.body.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: 44)
+                    Label("Browse Catalogs and Recommendations", systemImage: "globe")
+                        .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("search.online")
+            } header: {
+                Text("Online Music")
             } footer: {
-                Text("Find tracks from available music providers without downloading audio.")
+                Text("Search public catalogs; listen on official provider pages. The local library below is separate.")
             }
             if library.isLoading {
                 Section { ProgressView("Opening library…") }
@@ -269,7 +284,7 @@ struct SearchView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Search")
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Tracks, artists, or albums")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Local Tracks")
         .modifier(LocalAudioImporter(presented: $showImporter))
     }
 }
@@ -634,6 +649,10 @@ private struct OnlineDiscoveryView: View {
     var body: some View {
         List {
             Section {
+                ProviderConnectionLink()
+                    .accessibilityIdentifier("discovery.providers")
+            }
+            Section {
                 NavigationLink { CatalogBrowseView(source: nil, clientID: $providerSession.jamendoClientID, initialQuery: initialQuery) } label: {
                     Label("Automatic", systemImage: "arrow.triangle.branch")
                 }
@@ -752,14 +771,14 @@ struct CatalogBrowseView: View {
     @State private var usedFallback = false
     @State private var partialFailure = false
     @State private var showingSimilar = false
-    @State private var editingClientID = false
+    @State private var similarSeedArtist: String?
     @State private var tracks: [CatalogTrack] = []
     @State private var loading = false
     @State private var completed = false
     @State private var failure: LocalizedStringKey?
     @State private var request: Task<Void, Never>?
     @State private var generation = UUID()
-    private enum Field: Hashable { case client, query }
+    private enum Field: Hashable { case query }
     @FocusState private var focused: Field?
 
     init(source: CatalogSource?, clientID: Binding<String>, initialQuery: String = "") {
@@ -774,7 +793,7 @@ struct CatalogBrowseView: View {
 
     var body: some View {
         Form {
-            if source == .jamendo { jamendoSetup }
+            if source == .jamendo || source == nil { jamendoSetup }
 
             Section {
                 TextField("Track or Artist", text: $query)
@@ -814,7 +833,16 @@ struct CatalogBrowseView: View {
                 }
             } else if completed && tracks.isEmpty {
                 Section {
-                    Text("No Results").foregroundStyle(.secondary)
+                    if showingSimilar, let similarSeedArtist {
+                        Text("No Similar Tracks Returned").foregroundStyle(.secondary)
+                        Button("Search This Artist Instead") {
+                            query = similarSeedArtist
+                            load(trending: false)
+                        }
+                        .accessibilityIdentifier("catalog.similarArtist")
+                    } else {
+                        Text("No Results in This Catalog").foregroundStyle(.secondary)
+                    }
                     if partialFailure {
                         Text("Some catalogs could not be reached.").foregroundStyle(.secondary)
                     }
@@ -860,7 +888,6 @@ struct CatalogBrowseView: View {
                     }
                 }
             }
-            if source == nil { jamendoSetup }
             Section("Provider Information") {
                 if source == nil || source == .audius {
                     Link("Audius API Terms", destination: URL(string: "https://redirect.audius.co/documents/ApiTerms.pdf")!)
@@ -873,42 +900,18 @@ struct CatalogBrowseView: View {
             }
         }
         .navigationTitle(source.map { Text(verbatim: $0.name) } ?? Text("Automatic"))
-        .onChange(of: focused) { _, field in
-            if field != .client { editingClientID = false }
-        }
         .onDisappear { stop(); tracks = []; completed = false }
     }
 
-    @ViewBuilder private var jamendoSetup: some View {
+    private var jamendoSetup: some View {
         Section {
-            // This developer identifier is not an account password. Do not trigger
-            // iOS Password AutoFill/save proposals for an in-memory client ID.
-            if clientID.isEmpty || editingClientID || focused == .client {
-                TextField("Developer Client ID", text: $clientID)
-                    .keyboardType(.asciiCapable)
-                    .textContentType(nil)
-                    .autocorrectionDisabled().textInputAutocapitalization(.never)
-                    .focused($focused, equals: .client)
-                    .submitLabel(.done)
-                    .onSubmit { focused = nil; editingClientID = false }
-                    .accessibilityIdentifier("catalog.clientID")
-            } else {
-                LabeledContent("Developer Client ID", value: String(localized: "Configured"))
-                    .accessibilityIdentifier("catalog.clientConfigured")
-                Button("Edit Client ID") {
-                    editingClientID = true
-                    focused = .client
-                }
-                .accessibilityIdentifier("catalog.editClientID")
-            }
-            Link("Get a Jamendo Client ID", destination: URL(string: "https://devportal.jamendo.com/")!)
-        } header: {
-            Text("Jamendo Setup")
+            ProviderConnectionLink(jamendoOnly: true)
+                .accessibilityIdentifier("catalog.configure")
         } footer: {
             if source == nil {
-                Text("Optional. With a Jamendo client ID, Automatic searches Jamendo first and then Audius if needed. Without it, only Audius is available. The ID is kept for this app session.")
-            } else {
-                Text("Use your own registered client ID. It is not saved or included in the app. Follow Jamendo’s non-commercial API terms.")
+                Text("Automatic checks Jamendo first when connected, then Audius if needed.")
+            } else if !configured {
+                Text("Connect Jamendo before searching or opening its charts.")
             }
         }
     }
@@ -939,6 +942,7 @@ struct CatalogBrowseView: View {
         usedFallback = false
         partialFailure = false
         showingSimilar = similarID != nil
+        similarSeedArtist = similarID.flatMap { seed in tracks.first(where: { $0.remoteID == seed })?.artist }
         tracks = []
         request = Task {
             do {
@@ -971,7 +975,7 @@ struct CatalogBrowseView: View {
                 completed = true
             } catch {
                 guard !Task.isCancelled, generation == currentID else { return }
-                failure = discoveryError(error)
+                failure = (source == .jamendo || similarID != nil) ? jamendoConnectionError(error) : discoveryError(error)
             }
             if generation == currentID { loading = false; request = nil }
         }
@@ -1115,6 +1119,11 @@ private struct DiscoveryFixtureHTTP: CatalogHTTPClient {
             {"data":[{"id":"F1xture","title":"Catalog Fixture","duration":180,"permalink":"/fixture/catalog-fixture","user":{"name":"Fixture Artist","handle":"fixture"},"is_streamable":true,"is_available":true,"is_unlisted":false,"is_delete":false,"is_stream_gated":false,"is_download_gated":false}]}
             """
         case "api.jamendo.com":
+            if URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: {
+                $0.name == "client_id" && $0.value == "invalid-fixture"
+            }) == true {
+                return Data(#"{"headers":{"code":5,"status":"failed"},"results":[]}"#.utf8)
+            }
             if url.path.contains("/tracks/similar") {
                 return Data("""
                 {"headers":{"code":0,"status":"success"},"results":[{"id":"1235","name":"Similar Fixture","artist_name":"Another Fixture Artist","duration":130}]}

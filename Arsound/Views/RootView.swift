@@ -2,10 +2,67 @@ import ArsoundCore
 import SwiftUI
 import UIKit
 
-/// Developer IDs live only in this app session, never in the library or defaults.
+/// The ID is explicitly checked before write; it stays device-local in Keychain.
 @MainActor
 final class ProviderSession: ObservableObject {
     @Published var jamendoClientID = ""
+    @Published private(set) var verifiedCount: Int?
+    @Published private(set) var storageUnavailable = false
+    private let store: ProviderCredentialStore
+
+    init(store: ProviderCredentialStore? = nil) {
+        var service = "dev.decoder.arsound.provider"
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-ui-testing"), let run = ProcessInfo.processInfo.environment["ARSOUND_UITEST_RUN_ID"],
+           UUID(uuidString: run) != nil { service += "." + run }
+        #endif
+        self.store = store ?? ProviderCredentialStore(service: service)
+        do {
+            #if DEBUG
+            if store == nil && ProcessInfo.processInfo.arguments.contains("-reset-ui-testing") {
+                try self.store.remove()
+            }
+            #endif
+            jamendoClientID = try self.store.read() ?? ""
+        } catch { storageUnavailable = true }
+    }
+
+    var connectionTitle: LocalizedStringKey {
+        if storageUnavailable { return "Secure Storage Unavailable" }
+        if jamendoClientID.isEmpty { return "Jamendo Not Connected" }
+        if verifiedCount != nil { return "Jamendo Connected" }
+        return "Jamendo ID Saved · Not Checked"
+    }
+
+    func saveVerifiedID(_ value: String, count: Int) throws {
+        guard let normalized = ProviderCredentialStore.canonicalID(value) else {
+            throw ProviderCredentialStore.StoreError.invalidID
+        }
+        do {
+            try store.write(normalized)
+            jamendoClientID = normalized
+            verifiedCount = count
+            storageUnavailable = false
+        } catch { storageUnavailable = true; throw error }
+    }
+
+    func markVerified(_ value: String, count: Int) {
+        if value == jamendoClientID { verifiedCount = count }
+    }
+
+    func markUnchecked(_ value: String) {
+        if value == jamendoClientID { verifiedCount = nil }
+    }
+
+    func removeID() throws {
+        do {
+            try store.remove()
+            jamendoClientID = ""
+            verifiedCount = nil
+            storageUnavailable = false
+        } catch { storageUnavailable = true; throw error }
+    }
 }
 
 /// Each tab is a stable navigation root. Opening or dismissing the player does

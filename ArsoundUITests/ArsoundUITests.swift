@@ -393,6 +393,58 @@ final class ArsoundUITests: XCTestCase {
     }
 
     @MainActor
+    private func configureFixtureJamendo(_ app: XCUIApplication) {
+        let client = expect(app.secureTextFields["providers.clientID"], "developer Client ID field")
+        tap(client, "enter synthetic Client ID")
+        client.typeText("fixture")
+        tap(app.buttons["providers.checkSave"], "check and save the Client ID")
+        expect(app.staticTexts["Jamendo Connected"], "successful provider connection")
+        expect(app.descendants(matching: .any).matching(identifier: "providers.result").firstMatch, "connection check result")
+    }
+
+    @MainActor
+    func testProviderSettingsValidatePersistAndRemoveAcrossRelaunch() {
+        let run = UUID(), app = launch(runID: run, catalog: true)
+        tap(app.tabBars.buttons["Search"], "Search")
+        tap(app.buttons["search.providers"], "direct provider settings")
+        expect(app.staticTexts["Jamendo Not Connected"], "not configured")
+        let client = expect(app.secureTextFields["providers.clientID"], "Client ID not secret")
+        tap(client, "enter rejected ID")
+        client.typeText("invalid-fixture")
+        tap(app.buttons["providers.checkSave"], "validate rejected ID")
+        expect(app.staticTexts["Jamendo Did Not Accept This Client ID."], "specific validation error")
+        expect(app.staticTexts["Jamendo Not Connected"], "invalid ID not saved")
+        app.terminate()
+
+        let second = launch(runID: run, reset: false, catalog: true)
+        tap(second.tabBars.buttons["Search"], "Search")
+        tap(second.buttons["search.providers"], "provider settings after rejection")
+        expect(second.staticTexts["Jamendo Not Connected"], "rejected ID did not persist")
+        configureFixtureJamendo(second)
+        capture("39-provider-connection-success", second)
+        second.terminate()
+
+        let final = launch(runID: run, reset: false, catalog: true)
+        tap(final.tabBars.buttons["Settings"], "Settings")
+        for _ in 0..<4 { if final.buttons["settings.providers"].isHittable { break }; final.swipeUp() }
+        tap(final.buttons["settings.providers"], "same provider settings from Settings")
+        expect(final.staticTexts["Jamendo ID Saved · Not Checked"], "Keychain restores ID, not stale connection claim")
+        XCTAssertFalse(final.secureTextFields["providers.clientID"].exists)
+        tap(final.buttons["providers.check"], "recheck saved Client ID")
+        expect(final.staticTexts["Jamendo Connected"], "saved credential works")
+        capture("40-provider-connection-restored", final)
+        tap(final.buttons["providers.remove"], "remove connection")
+        let removal = final.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Remove Connection", "providers.remove")).firstMatch
+        tap(removal, "confirm removal")
+        expect(final.staticTexts["Jamendo Not Connected"], "credential removed")
+        final.terminate()
+        let removed = launch(runID: run, reset: false, catalog: true)
+        tap(removed.tabBars.buttons["Search"], "Search after removal")
+        tap(removed.buttons["search.providers"], "reopened provider setup")
+        expect(removed.staticTexts["Jamendo Not Connected"], "removal persists across relaunch")
+    }
+
+    @MainActor
     func testJamendoAndListenBrainzDiscoveryOptIn() {
         let app = launch(catalog: true)
         tap(app.tabBars.buttons["Search"], "Search tab")
@@ -400,9 +452,9 @@ final class ArsoundUITests: XCTestCase {
         tap(app.buttons["discovery.jamendo"], "Jamendo source")
         let trending = expect(app.buttons["catalog.trending"], "weekly chart")
         XCTAssertFalse(trending.isEnabled)
-        let client = expect(app.textFields["catalog.clientID"], "developer client ID")
-        tap(client, "enter synthetic client ID")
-        client.typeText("fixture")
+        tap(app.buttons["catalog.configure"], "open the single provider settings screen")
+        configureFixtureJamendo(app)
+        tap(app.navigationBars.firstMatch.buttons.firstMatch, "return to Jamendo")
         tap(trending, "request weekly chart")
         let jamendo = expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch, "Jamendo metadata result")
         XCTAssertTrue(jamendo.label.contains("Jamendo Fixture") || app.staticTexts["Jamendo Fixture"].exists)
@@ -413,6 +465,12 @@ final class ArsoundUITests: XCTestCase {
         expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1235").firstMatch, "provider similar result")
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch.exists)
         capture("20-jamendo-similar", app)
+        let emptySimilar = expect(app.buttons["catalog.similar.jamendo:1235"], "request similar results for a seed")
+        for _ in 0..<4 { if emptySimilar.isHittable { break }; app.swipeUp() }
+        tap(emptySimilar, "request a list containing only its seed")
+        expect(app.staticTexts["No Similar Tracks Returned"], "a zero-result response is explicit")
+        tap(app.buttons["catalog.similarArtist"], "search artist instead")
+        expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch, "explicit artist-search fallback")
         tap(app.navigationBars.firstMatch.buttons.firstMatch, "return to source list")
         tap(app.buttons["discovery.listenbrainz"], "ListenBrainz source")
         let load = expect(app.buttons["listenbrainz.load"], "recommendation action")
@@ -429,7 +487,7 @@ final class ArsoundUITests: XCTestCase {
         XCTAssertEqual(query.value as? String, "Fixture Artist Recommendation Fixture")
         XCTAssertFalse(app.staticTexts["Catalog Fixture"].exists)
         tap(app.buttons["catalog.search"], "explicit follow-up search")
-        expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch, "automatic result after follow-up using session Client ID")
+        expect(app.descendants(matching: .any).matching(identifier: "catalog.track.jamendo:1234").firstMatch, "automatic result after follow-up using verified Client ID")
         XCTAssertFalse(app.buttons["player.open"].exists)
     }
 
@@ -440,9 +498,9 @@ final class ArsoundUITests: XCTestCase {
         tap(app.tabBars.buttons["Search"], "Search tab")
         tap(app.buttons["search.online"], "online discovery")
         tap(app.buttons["discovery.auto"], "automatic catalog")
-        let client = expect(app.textFields["catalog.clientID"], "optional Jamendo ID")
-        tap(client, "configure synthetic Jamendo ID")
-        client.typeText("fixture")
+        tap(app.buttons["catalog.configure"], "open provider settings from Automatic")
+        configureFixtureJamendo(app)
+        tap(app.navigationBars.firstMatch.buttons.firstMatch, "return to Automatic")
         let field = expect(app.textFields["catalog.query"], "automatic query")
         for _ in 0..<3 { if field.isHittable { break }; app.swipeDown() }
         tap(field, "enter a query with simulated Jamendo denial")
