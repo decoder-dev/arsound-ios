@@ -260,6 +260,14 @@ final class ArsoundUITests: XCTestCase {
         expect(language, "native per-app language settings")
         XCTAssertTrue(language.label.contains("Язык приложения") || app.staticTexts["Язык приложения"].exists)
         capture("19-russian-language-settings", app)
+        let appName = app.descendants(matching: .any).matching(identifier: "settings.appName").firstMatch
+        let developer = app.descendants(matching: .any).matching(identifier: "settings.developer").firstMatch
+        for _ in 0..<6 { if developer.exists && developer.isHittable { break }; app.swipeUp() }
+        expect(appName, "Crossound app identity")
+        expect(developer, "decoder-dev attribution")
+        XCTAssertTrue(appName.label.contains("Crossound") || appName.value as? String == "Crossound" || app.staticTexts["Crossound"].exists)
+        XCTAssertTrue(developer.label.contains("decoder-dev") || developer.value as? String == "decoder-dev" || app.staticTexts["decoder-dev"].exists)
+        capture("36-crossound-about-russian", app)
     }
 
     // Passing these tests is not a physical audio, AirPlay/Bluetooth, lock-screen, interruption
@@ -346,6 +354,11 @@ final class ArsoundUITests: XCTestCase {
         let row = expect(buttons(app, prefix: "track.play.").firstMatch, "recommended track at AX5")
         wait(row, NSPredicate(format: "value CONTAINS %@", "Favorite"), "Favorite applied through AX5 menu")
         capture("15-dark-wave-tracks-AX5", app)
+        tap(app.navigationBars.firstMatch.buttons.firstMatch, "return to My Wave")
+        tap(actions, "reopen wave actions at AX5")
+        tap(app.buttons["Discover Online From Favorites"], "online discovery at AX5")
+        expect(app.navigationBars["Discover From Favorites"], "accessible online discovery destination")
+        capture("35-dark-wave-online-AX5", app)
     }
 
 

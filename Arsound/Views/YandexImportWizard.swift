@@ -55,7 +55,10 @@ struct YandexImportWizard: View {
     private let initial: YandexPlaylistReference?
     let onComplete: () -> Void
 
-    private enum Step: Hashable { case tracks, review }
+    private enum Step: Hashable {
+        case tracks
+        case review(YandexPlaylistReference)
+    }
     private enum Source: Equatable { case undecided, file, text }
     private enum Field: Hashable { case url, title, tracks }
 
@@ -67,7 +70,6 @@ struct YandexImportWizard: View {
     @State private var trackText = ""
     @State private var fileTracks: [YandexTrackReference] = []
     @State private var fileName: String?
-    @State private var staged: YandexPlaylistReference?
     @State private var showsFilePicker = false
     @State private var readingFile = false
     @State private var readToken: UUID?
@@ -107,8 +109,8 @@ struct YandexImportWizard: View {
                 .navigationDestination(for: Step.self) { step in
                     switch step {
                     case .tracks: tracksStep
-                    case .review:
-                        if let staged { YandexImportPreview(reference: staged, onComplete: onComplete) }
+                    case .review(let reference):
+                        YandexImportPreview(reference: reference, onComplete: onComplete)
                     }
                 }
         }
@@ -323,7 +325,7 @@ struct YandexImportWizard: View {
 
     private func clearMetadata() {
         invalidateRead()
-        fileTracks = []; fileName = nil; trackText = ""; source = .undecided; staged = nil
+        fileTracks = []; fileName = nil; trackText = ""; source = .undecided
     }
 
     private func invalidateRead() {
@@ -356,19 +358,19 @@ struct YandexImportWizard: View {
     private func preview(linkOnly: Bool) {
         focus = nil
         do {
+            let reference: YandexPlaylistReference
             if linkOnly {
-                staged = try YandexPlaylistImport.makeReference(title: title, urlText: address, tracks: [])
+                reference = try YandexPlaylistImport.makeReference(title: title, urlText: address, tracks: [])
             } else if source == .file && !fileTracks.isEmpty {
-                staged = try YandexPlaylistImport.makeReference(title: title, urlText: address, tracks: fileTracks)
+                reference = try YandexPlaylistImport.makeReference(title: title, urlText: address, tracks: fileTracks)
             } else {
                 let ref = try YandexPlaylistImport.makeReference(title: title, urlText: address, trackText: trackText)
                 guard !ref.tracks.isEmpty else { throw YandexTrackListFileError.empty }
-                staged = ref
+                reference = ref
             }
             errorText = nil
-            path.append(.review)
+            path.append(.review(reference))
         } catch {
-            staged = nil
             errorText = error is YandexTrackListFileError ? yandexFileMessage(error) : yandexImportMessage(error)
         }
     }

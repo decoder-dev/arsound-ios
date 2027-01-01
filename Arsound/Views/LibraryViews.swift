@@ -290,6 +290,7 @@ struct WaveView: View {
     @State private var waveSaved = false
     @State private var showsWaveTracks = false
     @State private var showsWaveSettings = false
+    @State private var showsOnlineWave = false
 
     private var recommendations: [Track] {
         let wave = library.wave
@@ -371,13 +372,19 @@ struct WaveView: View {
                 }
                 waveTrackSections
             }
-            Section {
-                NavigationLink { FavoriteDiscoveryView(clientID: $providerSession.jamendoClientID) } label: {
-                    Label("Discover Online From Favorites", systemImage: "sparkles")
-                        .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+            if !waveTextSize.isAccessibilitySize {
+                Section {
+                    NavigationLink { FavoriteDiscoveryView(clientID: $providerSession.jamendoClientID) } label: {
+                        Label("Discover Online From Favorites", systemImage: "sparkles")
+                            .foregroundStyle(Color.primary)
+                            .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("wave.online")
+                } footer: {
+                    Text("Search related tracks from your favorites and enabled imported likes. Providers control listening.")
+                        .foregroundStyle(Color(uiColor: .secondaryLabel))
                 }
-                .accessibilityIdentifier("wave.online")
-            } footer: { Text("Search related tracks from your favorites and enabled imported likes. Providers control listening.") }
+            }
         }
         .navigationTitle("My Wave")
         .navigationBarTitleDisplayMode(waveTextSize.isAccessibilitySize ? .inline : .automatic)
@@ -387,6 +394,9 @@ struct WaveView: View {
                 .navigationBarTitleDisplayMode(.inline)
         }
         .navigationDestination(isPresented: $showsWaveSettings) { WaveSettingsView() }
+        .navigationDestination(isPresented: $showsOnlineWave) {
+            FavoriteDiscoveryView(clientID: $providerSession.jamendoClientID)
+        }
         .alert("Save Wave as Playlist", isPresented: $showsPlaylistName) {
             TextField("Playlist Name", text: $playlistName)
             Button("Save") {
@@ -415,9 +425,10 @@ struct WaveView: View {
         } message: { Text("Add the current wave’s tracks to your local favorites.") }
         .alert("Playlist Saved", isPresented: $waveSaved) { Button("OK", role: .cancel) {} }
         .toolbar {
-            if waveTextSize.isAccessibilitySize && (!displayedIDs.isEmpty || player.isWaveQueue) {
+            if waveTextSize.isAccessibilitySize {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
+                        Button("Discover Online From Favorites", systemImage: "sparkles") { showsOnlineWave = true }
                         if player.isWaveQueue {
                             Button("Start New Wave", systemImage: "arrow.clockwise") { player.startWave() }
                                 .disabled(recommendations.isEmpty)
