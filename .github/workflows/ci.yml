@@ -255,6 +255,8 @@ jobs:
           and Radio Browser do not require accounts. No audio or streams are fetched.
           Imported files, public track matches, Jamendo settings, and recommendations
           remain separate. Verify individual licenses before reuse.
+          Public playlist HTML lookup now supports pages up to 32 MiB with
+          an independent 8 MiB metadata cap; actual public JSON-LD is still required.
 
           **IPA is unsigned**: sign it using your own authorized Apple signing identity
           or compatible sideloading workflow before installing. This is not an

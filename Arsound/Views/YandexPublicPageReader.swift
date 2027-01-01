@@ -33,7 +33,11 @@ enum YandexPublicPageReader {
             {"@type":"MusicRecording","name":"Missing Fixture","byArtist":{"name":"Missing Artist"}}]}
             </script>
             """
-            return try YandexPublicPlaylistMetadata.parse(Data(html.utf8), url: url)
+            // Regress the real-device 4 MiB limit failure with a large synthetic
+            // page containing unrelated state markup before the standard JSON-LD.
+            let prefix = "<script type='application/json'>"
+                + String(repeating: " ", count: 5 * 1024 * 1024) + "</script>"
+            return try YandexPublicPlaylistMetadata.parse(Data((prefix + html).utf8), url: url)
         }
         #endif
         let config = URLSessionConfiguration.ephemeral
@@ -61,12 +65,20 @@ enum YandexPublicPageReader {
         }
         let limit = YandexPublicPlaylistMetadata.maxResponseBytes
         guard http.expectedContentLength <= Int64(limit) else { throw YandexPublicMetadataError.responseTooLarge }
-        var data = Data()
+        // Avoid appending each individual byte to Data on large pages. Retain
+        // a bounded chunk and enforce the total limit on the decoded body.
+        var data = Data(), chunk = [UInt8]()
+        chunk.reserveCapacity(32 * 1024)
         for try await byte in bytes {
-            guard data.count < limit else { throw YandexPublicMetadataError.responseTooLarge }
-            data.append(byte)
-            if data.count.isMultiple(of: 4096) { try Task.checkCancellation() }
+            guard data.count + chunk.count < limit else { throw YandexPublicMetadataError.responseTooLarge }
+            chunk.append(byte)
+            if chunk.count == 32 * 1024 {
+                try Task.checkCancellation()
+                data.append(contentsOf: chunk)
+                chunk.removeAll(keepingCapacity: true)
+            }
         }
+        data.append(contentsOf: chunk)
         try Task.checkCancellation()
         // Parse on the asynchronous caller rather than the UI thread.
         return try YandexPublicPlaylistMetadata.parse(data, url: url)

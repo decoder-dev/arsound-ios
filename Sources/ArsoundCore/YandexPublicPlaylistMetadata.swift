@@ -9,7 +9,11 @@ public enum YandexPublicMetadataError: Error, Equatable, Sendable {
 }
 
 public enum YandexPublicPlaylistMetadata {
-    public static let maxResponseBytes = 4 * 1024 * 1024
+    /// Shared between the streaming reader and parser. Public pages may contain
+    /// several megabytes of unrelated markup and executable scripts.
+    public static let maxResponseBytes = 32 * 1024 * 1024
+    /// Separately bound each *standard metadata* script before JSON decoding.
+    public static let maxStructuredBytes = 8 * 1024 * 1024
 
     /// Read standardized public JSON-LD when a shared playlist/album actually publishes
     /// it. Ignore all other scripts, including application state; never execute HTML.
@@ -19,6 +23,7 @@ public enum YandexPublicPlaylistMetadata {
             throw YandexPublicMetadataError.invalidResponse
         }
         guard data.count <= maxResponseBytes else { throw YandexPublicMetadataError.responseTooLarge }
+        try Task.checkCancellation()
         guard let html = String(data: data, encoding: .utf8) else {
             throw YandexPublicMetadataError.invalidResponse
         }
@@ -28,14 +33,29 @@ public enum YandexPublicPlaylistMetadata {
         let scripts = try NSRegularExpression(pattern: #"(?is)<script\b([^>]*)>(.*?)</script\s*>"#)
         let jsonType = try NSRegularExpression(pattern: #"(?i)(?:^|\s)type\s*=\s*(?:"application/ld\+json"|'application/ld\+json'|application/ld\+json)(?=\s|$)"#)
         var collections: [[String: Any]] = []
-        let all = NSRange(html.startIndex..., in: html)
-        for match in scripts.matches(in: html, range: all) {
-            guard let attrsRange = Range(match.range(at: 1), in: html),
-                  let bodyRange = Range(match.range(at: 2), in: html) else { continue }
-            let attrs = String(html[attrsRange])
-            guard jsonType.firstMatch(in: attrs, range: NSRange(attrs.startIndex..., in: attrs)) != nil else { continue }
-            let body = Data(html[bodyRange].utf8)
-            guard let json = try? JSONSerialization.jsonObject(with: body) else { continue }
+        var oversizedMetadata = false
+        // Enumerate lazily; do not make a separate array of every script match
+        // or materialize large unrelated application-state/script bodies.
+        let source = html as NSString
+        let all = NSRange(location: 0, length: source.length)
+        scripts.enumerateMatches(in: html, options: [.reportProgress], range: all) { match, _, stop in
+            if Task.isCancelled { stop.pointee = true; return }
+            guard let match else { return }
+            let attrsRange = match.range(at: 1), bodyRange = match.range(at: 2)
+            guard attrsRange.location != NSNotFound, bodyRange.location != NSNotFound,
+                  attrsRange.length <= 8_192 else { return }
+            let attrs = source.substring(with: attrsRange)
+            guard jsonType.firstMatch(in: attrs, range: NSRange(attrs.startIndex..., in: attrs)) != nil else { return }
+            // UTF-16 length is a lower bound for UTF-8 bytes for valid source text.
+            // Check before allocating the body, then check its exact UTF-8 size.
+            guard bodyRange.length <= maxStructuredBytes else {
+                oversizedMetadata = true; stop.pointee = true; return
+            }
+            let body = Data(source.substring(with: bodyRange).utf8)
+            guard body.count <= maxStructuredBytes else {
+                oversizedMetadata = true; stop.pointee = true; return
+            }
+            guard let json = try? JSONSerialization.jsonObject(with: body) else { return }
             let roots = (json as? [[String: Any]]) ?? (json as? [String: Any]).map { [$0] } ?? []
             for root in roots {
                 let nodes = [root] + (root["@graph"] as? [[String: Any]] ?? [])
@@ -47,9 +67,12 @@ public enum YandexPublicPlaylistMetadata {
                               YandexPlaylistImport.canonicalURL(string) == url else { continue }
                     }
                     collections.append(node)
+                    if collections.count > 1 { stop.pointee = true; return }
                 }
             }
         }
+        try Task.checkCancellation()
+        if oversizedMetadata { throw YandexPublicMetadataError.responseTooLarge }
         guard !collections.isEmpty else { throw YandexPublicMetadataError.noPublicList }
         guard collections.count == 1, let collection = collections.first,
               let name = collection["name"] as? String else {
