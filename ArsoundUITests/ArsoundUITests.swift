@@ -435,14 +435,31 @@ final class ArsoundUITests: XCTestCase {
         expect(app.buttons["library.empty.import"], "library is still empty")
     }
 
+    /// LabeledContent exposes its combined label and stable identifier on iOS.
+    /// Assert the actual accessibility value, not a nonexistent separate title.
+    @MainActor
+    private func expectProviderStatus(_ app: XCUIApplication, _ status: String, _ description: String) {
+        let row = app.staticTexts["providers.jamendo.status"]
+        expect(row, description)
+        wait(row, NSPredicate(format: "label == %@", "Status, " + status), description)
+    }
+
+    @MainActor
+    private func expectProviderResult(_ app: XCUIApplication, _ result: String, _ description: String) {
+        // The icon also has the identifier; use the actual text and check the response.
+        let row = app.staticTexts["providers.result"]
+        expect(row, description)
+        wait(row, NSPredicate(format: "label == %@", result), description)
+    }
+
     @MainActor
     private func configureFixtureJamendo(_ app: XCUIApplication) {
         let client = expect(app.secureTextFields["providers.clientID"], "developer Client ID field")
         tap(client, "enter synthetic Client ID")
         client.typeText("fixture")
         tap(app.buttons["providers.checkSave"], "check and save the Client ID")
-        expect(app.staticTexts["Jamendo Connected"], "successful provider connection")
-        expect(app.descendants(matching: .any).matching(identifier: "providers.result").firstMatch, "connection check result")
+        expectProviderStatus(app, "Jamendo Connected", "successful provider connection")
+        expectProviderResult(app, "Jamendo responded successfully: 1 tracks.", "connection check result")
     }
 
     @MainActor
@@ -450,19 +467,19 @@ final class ArsoundUITests: XCTestCase {
         let run = UUID(), app = launch(runID: run, catalog: true)
         tap(app.tabBars.buttons["Search"], "Search")
         tap(app.buttons["search.providers"], "direct provider settings")
-        expect(app.staticTexts["Jamendo Not Connected"], "not configured")
+        expectProviderStatus(app, "Jamendo Not Connected", "not configured")
         let client = expect(app.secureTextFields["providers.clientID"], "Client ID not secret")
         tap(client, "enter rejected ID")
         client.typeText("invalid-fixture")
         tap(app.buttons["providers.checkSave"], "validate rejected ID")
-        expect(app.staticTexts["Jamendo Did Not Accept This Client ID."], "specific validation error")
-        expect(app.staticTexts["Jamendo Not Connected"], "invalid ID not saved")
+        expectProviderResult(app, "Jamendo Did Not Accept This Client ID.", "specific validation error")
+        expectProviderStatus(app, "Jamendo Not Connected", "invalid ID not saved")
         app.terminate()
 
         let second = launch(runID: run, reset: false, catalog: true)
         tap(second.tabBars.buttons["Search"], "Search")
         tap(second.buttons["search.providers"], "provider settings after rejection")
-        expect(second.staticTexts["Jamendo Not Connected"], "rejected ID did not persist")
+        expectProviderStatus(second, "Jamendo Not Connected", "rejected ID did not persist")
         configureFixtureJamendo(second)
         capture("39-provider-connection-success", second)
         second.terminate()
@@ -471,20 +488,20 @@ final class ArsoundUITests: XCTestCase {
         tap(final.tabBars.buttons["Settings"], "Settings")
         for _ in 0..<4 { if final.buttons["settings.providers"].isHittable { break }; final.swipeUp() }
         tap(final.buttons["settings.providers"], "same provider settings from Settings")
-        expect(final.staticTexts["Jamendo ID Saved · Not Checked"], "Keychain restores ID, not stale connection claim")
+        expectProviderStatus(final, "Jamendo ID Saved · Not Checked", "Keychain restores ID, not stale connection claim")
         XCTAssertFalse(final.secureTextFields["providers.clientID"].exists)
         tap(final.buttons["providers.check"], "recheck saved Client ID")
-        expect(final.staticTexts["Jamendo Connected"], "saved credential works")
+        expectProviderStatus(final, "Jamendo Connected", "saved credential works")
         capture("40-provider-connection-restored", final)
         tap(final.buttons["providers.remove"], "remove connection")
         let removal = final.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Remove Connection", "providers.remove")).firstMatch
         tap(removal, "confirm removal")
-        expect(final.staticTexts["Jamendo Not Connected"], "credential removed")
+        expectProviderStatus(final, "Jamendo Not Connected", "credential removed")
         final.terminate()
         let removed = launch(runID: run, reset: false, catalog: true)
         tap(removed.tabBars.buttons["Search"], "Search after removal")
         tap(removed.buttons["search.providers"], "reopened provider setup")
-        expect(removed.staticTexts["Jamendo Not Connected"], "removal persists across relaunch")
+        expectProviderStatus(removed, "Jamendo Not Connected", "removal persists across relaunch")
     }
 
     @MainActor
