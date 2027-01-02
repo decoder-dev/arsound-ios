@@ -1,0 +1,9 @@
+"Reading visible track names…" = "Читаем видимые названия треков…";
+"Track Names" = "Названия треков";
+"Only rendered track rows are included. This may not be the whole playlist. Review before copying." = "Добавлены только отображённые строки. Это может быть не весь плейлист. Проверьте перед копированием.";
+"Copy Playlist" = "Скопировать плейлист";
+"Copied. Open Crossound → Playlists → Import from Yandex Music → Paste." = "Скопировано. Откройте Crossound → Плейлисты → Импорт из Яндекс Музыки → Вставить.";
+"No Visible Track Rows Found" = "Не найдены видимые строки треков";
+"Open a Yandex Music playlist directly in Safari and wait for its track list to appear. Only rendered artist and title links are supported." = "Откройте плейлист Яндекс Музыки прямо в Safari и дождитесь появления списка. Поддерживаются отображённые ссылки на названия и исполнителей.";
+"Done" = "Готово";
+"Close" = "Закрыть";

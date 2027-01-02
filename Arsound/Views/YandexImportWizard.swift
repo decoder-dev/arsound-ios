@@ -148,6 +148,10 @@ struct YandexImportWizard: View {
             } footer: {
                 Text("Crossound first checks the public page for track names. Only names and artists will be imported, never audio. If the list is unavailable, you can import a metadata file instead.")
             }
+            Section("Import From Safari") {
+                Text("Open the playlist in Safari, tap Share → Crossound, review and copy the rendered tracks. Return here and tap Paste above. A rendered list may be incomplete.")
+                    .foregroundStyle(.secondary)
+            }
         }
         .navigationTitle("Import from Yandex Music")
         .navigationBarTitleDisplayMode(.inline)
@@ -195,6 +199,25 @@ struct YandexImportWizard: View {
 
     private func acceptPaste(_ value: String?, replacing old: String) {
         guard path.isEmpty, address == old else { return }
+        if let value, value.hasPrefix(SafariPlaylistTransfer.prefix) {
+            guard initial == nil, source == .undecided,
+                  let reference = try? SafariPlaylistTransfer.decode(value) else {
+                errorText = "Couldn’t read this Safari playlist. Start a new import and copy the visible list again."
+                return
+            }
+            clearMetadata()
+            address = reference.url.absoluteString
+            originalURL = reference.url
+            title = reference.title
+            publicTracks = reference.tracks
+            source = .publicPage
+            focus = nil
+            errorText = nil
+            // No anonymous re-fetch is needed. The user explicitly reviewed this
+            // subset in Safari. The normal preview still requires explicit save/match.
+            path.append(.review(reference))
+            return
+        }
         guard let value, let url = YandexPlaylistImport.canonicalURL(value) else {
             errorText = "Enter a Public Yandex Music Playlist Link."
             return

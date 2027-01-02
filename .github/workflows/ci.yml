@@ -73,6 +73,8 @@ jobs:
         with:
           ref: ${{ env.SOURCE_SHA }}
           persist-credentials: false
+      - name: Verify the Safari rendered-metadata extractor
+        run: node --test scripts/test-safari-playlist-reader.cjs
       - name: Generate the shared Xcode project with pinned XcodeGen
         run: |
           set -euo pipefail
@@ -112,6 +114,12 @@ jobs:
           app="$RUNNER_TEMP/ReleaseBuild/Build/Products/Release-iphoneos/Arsound.app"
           test -x "$app/Arsound"
           xcrun lipo "$app/Arsound" -verify_arch arm64
+          ext="$app/PlugIns/CrossoundShare.appex"
+          test -x "$ext/CrossoundShare"
+          xcrun lipo "$ext/CrossoundShare" -verify_arch arm64
+          test -f "$ext/PlaylistReader.js"
+          plutil -lint "$ext/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ext/Info.plist" | grep -Fx dev.decoder.arsound.share
           test -f "$app/Assets.car"
           test -f "$app/ru.lproj/Localizable.strings"
           plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
@@ -174,6 +182,12 @@ jobs:
           mkdir -p "$stage/Payload" "$out"
           test -x "$app/Arsound"
           xcrun lipo "$app/Arsound" -verify_arch arm64
+          ext="$app/PlugIns/CrossoundShare.appex"
+          test -x "$ext/CrossoundShare"
+          xcrun lipo "$ext/CrossoundShare" -verify_arch arm64
+          test -f "$ext/PlaylistReader.js"
+          plutil -lint "$ext/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$ext/Info.plist" | grep -Fx dev.decoder.arsound.share
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = dev.decoder.arsound
           ditto "$app" "$stage/Payload/Arsound.app"
           (cd "$stage" && /usr/bin/zip -q -r -y "$out/Crossound-iOS-unsigned.ipa" Payload)
@@ -201,9 +215,9 @@ jobs:
 
   # Only the explicit release marker on main authorizes publication. Both exact
   # commit test jobs must be green; routine pushes can never create a release.
-  publish-v113:
-    name: Publish reviewed Crossound v1.1.3
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Crossound v1.1.3'
+  publish-v114:
+    name: Publish reviewed Crossound v1.1.4
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Crossound v1.1.4'
     needs: [portable-core, iphone]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -212,7 +226,7 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: v1.1.3
+      RELEASE_TAG: v1.1.4
     steps:
       - name: Download and verify the exact tested IPA
         run: |
@@ -231,9 +245,17 @@ jobs:
               assert "Payload/Arsound.app/Arsound" in files
               info = plistlib.loads(z.read("Payload/Arsound.app/Info.plist"))
               assert info["CFBundleIdentifier"] == "dev.decoder.arsound"
-              assert info["CFBundleShortVersionString"] == "1.1.3"
-              assert info["CFBundleVersion"] == "5"
+              assert info["CFBundleShortVersionString"] == "1.1.4"
+              assert info["CFBundleVersion"] == "6"
               assert info["CFBundleDisplayName"] == "Crossound"
+              ext = "Payload/Arsound.app/PlugIns/CrossoundShare.appex/"
+              assert ext + "CrossoundShare" in files
+              assert ext + "PlaylistReader.js" in files
+              e = plistlib.loads(z.read(ext + "Info.plist"))
+              assert e["CFBundleIdentifier"] == "dev.decoder.arsound.share"
+              assert e["CFBundleShortVersionString"] == "1.1.4"
+              assert e["CFBundleVersion"] == "6"
+              assert e["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.share-services"
           PY
       - name: Publish once, never overwrite a release
         run: |
@@ -247,16 +269,15 @@ jobs:
             exit 1
           fi
           cat > notes.md <<'NOTES'
-          Crossound by decoder-dev: expanded public music discovery.
-          Search → Browse Catalogs and Recommendations now includes Openverse
-          music metadata with license and creator attribution, Radio Browser's
-          directory of station websites, and a directory of Russian and other
-          music services. Site links are not catalog API integrations. Openverse
-          and Radio Browser do not require accounts. No audio or streams are fetched.
-          Imported files, public track matches, Jamendo settings, and recommendations
-          remain separate. Verify individual licenses before reuse.
-          Public playlist HTML lookup now supports pages up to 32 MiB with
-          an independent 8 MiB metadata cap; actual public JSON-LD is still required.
+          Crossound by decoder-dev: Safari playlist transfer.
+          Open your Yandex Music playlist in Safari, choose Share → Crossound,
+          review and copy rendered track names, then paste in the Crossound
+          playlist import screen. Only metadata visible in the selected page
+          is transferred; a partially rendered list may be incomplete.
+          No cookies, credentials, private API, hidden state or audio is read.
+          Your sideload signature must preserve the embedded share extension.
+          Includes all previous discovery catalogs, 32 MiB public page handling
+          and provider matching.
 
           **IPA is unsigned**: sign it using your own authorized Apple signing identity
           or compatible sideloading workflow before installing. This is not an
@@ -270,5 +291,5 @@ jobs:
           printf '\nSource commit: %s\nCI: %s/%s/actions/runs/%s\n' \
             "$SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> notes.md
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
-            --title "Crossound iOS 1.1.3" --notes-file notes.md \
+            --title "Crossound iOS 1.1.4" --notes-file notes.md \
             Crossound-iOS-unsigned.ipa SHA256SUMS.txt source-commit.txt

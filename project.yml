@@ -31,6 +31,8 @@ targets:
     dependencies:
       - package: ArsoundCore
         product: ArsoundCore
+      - target: CrossoundShare
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.decoder.arsound
@@ -38,14 +40,35 @@ targets:
         PRODUCT_NAME: Arsound
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Arsound/Info.plist
-        MARKETING_VERSION: '1.1.3'
-        CURRENT_PROJECT_VERSION: '5'
+        MARKETING_VERSION: '1.1.4'
+        CURRENT_PROJECT_VERSION: '6'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_PREVIEWS: YES
       configs:
         Debug:
           ENABLE_TESTABILITY: YES
+  CrossoundShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CrossoundShare/ShareViewController.swift
+      - path: CrossoundShare/Resources
+        buildPhase: resources
+    dependencies:
+      - package: ArsoundCore
+        product: ArsoundCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.decoder.arsound.share
+        PRODUCT_NAME: CrossoundShare
+        PRODUCT_MODULE_NAME: CrossoundShare
+        INFOPLIST_FILE: CrossoundShare/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        MARKETING_VERSION: '1.1.4'
+        CURRENT_PROJECT_VERSION: '6'
   ArsoundTests:
     type: bundle.unit-test
     platform: iOS

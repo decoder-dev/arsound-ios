@@ -522,3 +522,7 @@
 "These services open in your browser. Catalog API access has not been established; their availability, login and listening terms are controlled by each service." = "Сервисы открываются в браузере. Доступ к API каталогов пока не подтверждён; доступность, вход и условия прослушивания определяет каждый сервис.";
 
 "Searching…" = "Поиск…";
+
+"Import From Safari" = "Импорт из Safari";
+"Open the playlist in Safari, tap Share → Crossound, review and copy the rendered tracks. Return here and tap Paste above. A rendered list may be incomplete." = "Откройте плейлист в Safari, нажмите Поделиться → Crossound, проверьте и скопируйте отображённые треки. Вернитесь сюда и нажмите Вставить выше. Список может быть неполным.";
+"Couldn’t read this Safari playlist. Start a new import and copy the visible list again." = "Не удалось прочитать список Safari. Начните новый импорт и скопируйте видимый список ещё раз.";

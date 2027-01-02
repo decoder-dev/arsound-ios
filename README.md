@@ -64,3 +64,13 @@ Topot, TerraMusic, MuzArtel and SoundCloud. Their catalog APIs are not connected
 
 References: [Openverse API](https://docs.openverse.org/api/reference/),
 [Radio Browser API](https://api.radio-browser.info/howto).
+
+### Safari transfer (1.1.4)
+
+If the public link does not expose a complete list, open the playlist in Safari,
+select Share → Crossound, review the rendered artist/title rows, then copy and
+paste at the first Crossound playlist import screen. Only rendered links are
+supported; virtualized/lazily loaded lists can be incomplete. No account data,
+media requests or hidden state are read. The share extension needs to survive
+sideload signing. Regenerate the Xcode project with `xcodegen generate --spec project.yml`
+to include the extension target.
