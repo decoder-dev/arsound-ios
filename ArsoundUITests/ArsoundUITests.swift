@@ -679,7 +679,11 @@ final class ArsoundUITests: XCTestCase {
         field.typeText("https://music.yandex.ru/playlists/lk.11111111-1111-4111-8111-111111111111")
         tap(app.buttons["yandex.continue"], "automatic lookup")
         let online = expect(app.buttons["yandex.onlineMatch"], "automatic metadata review")
-        XCTAssertFalse(app.buttons["yandex.pasteMode"].isHittable)
+        expect(app.navigationBars["Import Preview"], "automatic review destination")
+        wait(online, NSPredicate(format: "hittable == true AND enabled == true"), "review action is ready")
+        // The intermediate editor leaves the accessibility tree after navigation.
+        // Checking isHittable on a detached SwiftUI element can itself fail XCTest.
+        wait(app.buttons["yandex.pasteMode"], NSPredicate(format: "exists == false"), "intermediate paste editor is no longer present")
         capture("37-yandex-public-link-review", app)
         tap(online, "match to providers")
         tap(app.buttons["provider.match.start"], "match imported metadata")
